@@ -1,0 +1,15 @@
+# 대용량 데이터·모델 (GitHub 파일당 100MB 제한)
+data/
+models/
+*.pkl
+
+# 임시 보관
+trash/
+
+# Jupyter / R / OS
+.ipynb_checkpoints/
+.Rproj.user/
+.Rhistory
+.RData
+*.html
+.DS_Store

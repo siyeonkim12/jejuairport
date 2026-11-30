@@ -1,0 +1,918 @@
+---
+title: "데마 프로젝트"
+author: "siyeon kim"
+date: "2026-05-12"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(here)
+library(readxl)
+```
+
+
+
+# 데이터 불러오기 및 병합
+## 실시간 운항 정보
+```{r}
+airport2022 <- read.csv("airport2022.csv")
+airport2325 <- read.csv("airport2325.csv")
+airport <- rbind(airport2022,airport2325)
+dim(airport)
+```
+
+
+```{r}
+dim(airport2022)
+dim(airport2325)
+```
+
+## 항공기 데이터(크롤링)
+```{r}
+flight<- read.csv("flight.csv")
+```
+
+
+
+
+### 편명
+```{r}
+unique(airport3$편명)
+table(airport3$편명)
+```
+
+
+```{r}
+#airport<- airport %>% 
+#  mutate(
+#    계획시간 = if_else(항공사 == "대한항공" & 편명 == "KE1350" & 일자 == "202",
+#                     "18:45", 
+#                     출발시간)
+#  )
+
+#airport[airport$편명 == "KE1350",]
+```
+
+```{r}
+table(airport$상태)
+```
+
+
+
+# 오기입된 데이터 수정
+```{r}
+library(dplyr)
+library(stringr)
+
+airport <- airport %>%
+  mutate(
+    # 1. 🔍 각 시간 컬럼에서 콜론(:)을 제거한 임시 변수 생성 (NA는 알아서 NA로 처리됨)
+    clean_계획 = str_remove(계획시간, ":"),
+    clean_예상 = str_remove(예상시간, ":"),
+    clean_출발 = str_remove(출발시간, ":"),
+    
+    # 2. ⏱️ [계획시간 정제]
+    계획시간 = if_else(!is.na(clean_계획) & str_length(clean_계획) == 3,
+                    sprintf("0%s:%s", str_sub(clean_계획, 1, 1), str_sub(clean_계획, 2, 3)),
+                    계획시간),
+    
+    # 3. ⏱️ [예상시간 정제]
+    예상시간 = if_else(!is.na(clean_예상) & str_length(clean_예상) == 3,
+                    sprintf("0%s:%s", str_sub(clean_예상, 1, 1), str_sub(clean_예상, 2, 3)),
+                    예상시간),
+                    
+    # 4. ⏱️ [출발시간 정제] - is.na() 방어 코드로 NA가 있어도 안전하게 통과!
+    출발시간 = if_else(!is.na(clean_출발) & str_length(clean_출발) == 3,
+                    sprintf("0%s:%s", str_sub(clean_출발, 1, 1), str_sub(clean_출발, 2, 3)),
+                    출발시간)
+  ) %>%
+  # 🧼 정제 끝나고 임시 컬럼들만 한방에 싹 청소하기
+  select(-starts_with("clean_"))
+```
+
+
+# 날짜 전처리(airport0의 등장)
+```{r}
+library(lubridate)
+library(stringr)
+airport0 <- airport %>%
+  mutate(
+    # 1. 날짜 먼저 Date 타입으로 변환
+    날짜 = ymd(일자),
+    년 = year(날짜),
+    월 = month(날짜),
+    일 = day(날짜),
+    
+    # 2. ★[중요] 아직 문자열 상태인 기존 '계획시간', '출발시간'을 가지고 일시를 먼저 만듭니다.
+    계획일시 = ymd_hm(paste(일자, 계획시간)),
+    출발일시 = ymd_hm(paste(일자, 출발시간)), 
+    
+    # 3. 일시 데이터(POSIXct)가 잘 만들어졌으니 지연 시간을 계산합니다.
+    지연시간_분 = as.numeric(difftime(출발일시, 계획일시, units = "mins")),
+    
+    # 4. (필요하다면) 마지막에 시간 변수들을 hms 객체로 변환합니다.
+    계획시간 = hms(paste0(계획시간, ":00")),
+    예상시간 = hms(paste0(예상시간, ":00")),
+    출발시간 = hms(paste0(출발시간, ":00"))
+  ) %>% 
+  filter(년 > 2020) %>%
+  select(-일자)
+
+# 확인하기
+print(airport0)
+```
+
+# 결측치 분석
+```{r}
+colSums(is.na(airport0))
+
+# 1. 일자는 멀쩡한데 '계획일시' 변환에 실패해서 NA가 된 데이터의 행 번호(Index) 추출
+failed_indices <- which(!is.na(airport$일자) & is.na(airport0$계획일시)) ##airport0는 뒤에서 정의했음 주의.
+
+# 2. 추출된 인덱스가 총 몇 개인지 확인 
+print(paste("문제가 발생한 행 개수:", length(failed_indices)))
+
+# 3. [직접 확인용] 해당 인덱스의 원본 raw 데이터(airport) 확인하기
+# 범인일 확률이 높은 '일자'와 '계획시간'을 집중적으로 출력합니다.
+error_check_df <- airport[failed_indices, ] %>% 
+  select(일자, 계획시간, 항공사, 편명, 상태)
+
+
+# 콘솔창에 상위 20개만 먼저 찍어보기
+head(error_check_df, 20)
+```
+## 결측치 있는 데이터 행 살펴보기
+```{r}
+f.naidx<-which(is.na(airport0$항공사))
+airport0$항공사 <- ifelse(airport0$편명 %in% "4V", "플라이강원",airport0$항공사)
+#airport0[f.naidx,"항공사"]<-"플라이강원" #결측치 2474개이니까 플라이강원도 2474개이겠지? 
+```
+
+
+
+
+#결측치 제거### 여기 갑자기 airport로 삭제해서 수정필요할듯. airport0써야함. 
+```{r}
+# 1. Raw 데이터(airport)에서 시작해서 오타 데이터 지우기
+airport <- airport %>% 
+  # 임시로 날짜와 시간을 합쳐서 '계획일시'를 계산해 봅니다.
+  mutate(temp_datetime = ymd_hm(paste(일자, 계획시간))) %>% 
+  # 🌟 핵심: 오타 때문에 변환에 실패한 NA 데이터(!is.na)를 과감히 삭제!
+  filter(!is.na(temp_datetime)) %>% 
+  # 임시로 쓴 컬럼은 삭제
+  select(-temp_datetime)
+```
+
+
+```{r}
+flight <- unique(airport$편명)
+flight
+```
+
+```{r}
+delay <- airport %>%
+  filter(상태 == "지연")
+```
+
+
+
+### raw데이터 출발, 지연 그래프
+```{r}
+library(ggplot2)
+delayland <- airport0[airport0$상태=="출발"|airport$상태=="지연",]
+ggplot(delayland, aes(x = 상태, y = 지연시간_분, fill = 상태)) +
+  geom_boxplot(alpha = 0.6, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, alpha = 0.4, aes(color = 상태)) +
+ # coord_cartesian(ylim = c(-30, 180)) +
+#  scale_y_continuous(breaks = seq(-30, 180, by = 10)) + 
+  labs(
+    title = "상태별 지연시간(분) 분포 비교",
+    subtitle = "어느 정도 시간부터 '지연'으로 분류되는지 확인",
+    x = "항공 상태",
+    y = "계획 대비 출발 시간 차이 (분)"
+  ) +
+  theme_minimal() +
+  theme(text = element_text(family = "AppleGothic"), legend.position = "none") # 범례 숨기기
+```
+
+
+```{r}
+# 출발, 지연만 추출
+# -1440 이상인 것들 더하기
+# Box plot
+library(ggplot2)
+library(dplyr)
+
+# 1. 데이터 가공
+airport.temp <- airport0 %>%
+  filter(상태 == "지연" | 상태 == "출발") %>%
+  mutate(지연시간_분 = ifelse(지연시간_분 <= -1000, 지연시간_분 + 1440, 지연시간_분))
+
+# 💡 2. 원하는 커스텀 색상 매핑 정의 (진한 노란색으로 darkgoldenrod1 추천!)
+my_custom_colors <- c("출발" = "darkgreen", "지연" = "darkgoldenrod1")
+
+# 3. 📊 ggplot 그리기
+ggplot(airport.temp, aes(x = 상태, y = 지연시간_분, fill = 상태)) +
+  
+  # 수염(에러바) 끝에 가로선 추가 (테두리와 톤을 맞춰 grey30으로 설정)
+  stat_boxplot(geom = "errorbar", width = 0.2, color = "grey30") +
+  
+  # 배경에 jitter 점 깔기 (aes 내부에 color = 상태를 넣어 색상 분리)
+  geom_jitter(width = 0.1, alpha = 0.15, aes(color = 상태)) +
+  
+  # 그 위에 박스플롯 얹기 (뒤의 점들이 비치지 않게 alpha = 0.9 설정)
+  geom_boxplot(alpha = 0.9, outlier.shape = NA, width = 0.5, color = "grey30") + 
+  
+  # 💡 4. [핵심] 박스 내부(fill)와 배경 점(color)에 맞춤 색상 강제 적용
+  scale_fill_manual(values = my_custom_colors) +
+  scale_color_manual(values = my_custom_colors) +
+  
+  # 주석 처리해두신 축 범위 (필요시 앞에 #을 지워서 사용하세요)
+   coord_cartesian(ylim = c(-30, 500)) +
+  # scale_y_continuous(breaks = seq(-30, 180, by = 10)) + 
+  
+  labs(
+    title = "상태별 지연시간(분) 분포 비교",
+    subtitle = "어느 정도 시간부터 '지연'으로 분류되는지 확인",
+    x = "항공 상태",
+    y = "계획 대비 출발 시간 차이 (분)"
+  ) +
+  theme_minimal() +
+  theme(
+    text = element_text(family = "NanumGothic"), 
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 14, hjust = 0.5),
+    plot.subtitle = element_text(size = 10, color = "grey40", hjust = 0.5),
+    axis.title = element_text(face = "bold"),
+    axis.text = element_text(face = "bold", size = 11)
+  )
+
+```
+
+
+## 이상분류 데이터 (지연인데 음수, 출발인데 지연)
+```{r}
+# 지연인데 -인 애들 찾기
+minus_delay <- delayland %>% 
+  filter(상태 == "지연" & 지연시간_분 < 0) #총 57개
+
+minus_delay
+#출발인데 +100이상인 애들 찾기
+plus <- delayland %>%
+  filter(상태 == "출발" & 지연시간_분 > 60)
+plus
+```
+
+```{r}
+table(airport$도착지)
+ #plus는 푸동, 청주가 많음. 
+plus %>% 
+  count(도착지, sort = TRUE)
+```
+
+
+
+
+
+## airport_final 정의
+```{r}
+library(dplyr)
+library(lubridate)
+
+# 1. 출발시각이 누락된 데이터 처리 선택
+# [방법 A] 아예 없애버리기 (추천: 출발시각이 없으면 지연시간 계산 자체가 불가능하므로)
+#airport_clean <- airport0 %>% filter(!is.na(출발시간)) < 이러면 '취소'가 사라져서 안됨. delayland에서 해야됨.
+
+# [방법 B] 만약 중앙값으로 대체하고 싶다면 아래 주석을 해제하세요.
+# median_departure <- median(airport0$출발시간, na.rm = TRUE)
+# airport_clean <- airport0 %>% mutate(출발시간 = ifelse(is.na(출발시간), median_departure, 출발시간))
+
+
+# 2. 날짜 넘어감 보정 및 이상치 필터링 수행
+airport_final <- airport0 %>% 
+  mutate(
+    # 문제 1-1: -1000분 이하인 애들은 다음날로 넘어간 것이므로 1440분(24시간)을 더해줌 #여기에 회항도 있어. 추후 삭제 예정.
+    지연시간_분 = ifelse(지연시간_분 <= -1000, 지연시간_분 + 1440, 지연시간_분)
+  ) %>% 
+  filter(
+    # 문제 1-2: 다음날로 넘어간 것 외에, '지연'인데 단순 오기입으로 마이너스인 데이터 제거 ##비율몇인데
+    !(상태 == "지연" & 지연시간_분 < 0)
+    
+    # 문제 3: '출발'인데 지연시간이 60분 이상인 명백한 오기입 데이터 제거
+ #   !(상태 == "출발" & 지연시간_분 >= 60),
+    
+    # 추가 보정: '출발'인데 마이너스 수치가 너무 과도한 데이터가 있다면 제거 (예: -60분 이하)
+#    지연시간_분 >= -60
+  )
+
+# 전처리 결과 확인
+summary(airport_final$지연시간_분)
+
+
+```
+
+# 국내선만 추출
+```{r}
+domestic_airports <- c("김포", "청주", "광주", "대구", "군산", 
+                       "김해", "원주", "양양", "여수", "울산", 
+                       "무안", "포항경주", "사천", "인천")
+
+domestic <- airport_final %>%
+  filter(도착지 %in% domestic_airports)
+table(domestic$도착지)
+```
+
+------------------------------------
+## 항공기도 국내선만 추출
+```{r}
+domestic_flight <- unique(domestic$편명)
+flight.d <- flight %>%
+  filter(편명 %in% domestic_flight)
+flight.d %>% 
+  count(기종_clean) %>%
+  arrange(desc(n))
+```
+
+## 항공기 데이터 2020-2022
+```{r}
+flight20 <- unique(flight.d$편명)
+all_flights <- union(domestic_flight, flight20)
+common_flights <- intersect(domestic_flight, flight20)
+unique_flights <- setdiff(all_flights, common_flights)
+unique_flights
+```
+
+
+## 항공기 데이터 정제
+```{r}
+flight[flight$기종_clean == "B777-200LR201",]
+```
+### 항공기데이터 결측치
+```{r}
+na000 <- which(flight.d$기종 == "N/A")
+flight.d[na000,"편명"]
+```
+
+### 편명 맵핑 (KE -> KAL)
+```{r}
+#우선 2020-2022에 해당하는 편명들만
+# 패키지 로드 (없으시다면 install.packages("stringr") 선행)
+library(stringr)
+
+# 1. 원본 데이터 리스트 (R 벡터 형태)
+flight_list <- c(
+  "KE1202", "KE1204", "KE1902", "KE1002", "RS9102", "KE1952", "KE1804", "BX8200", "KE1852", "KE1702", "KE1208",
+  "KE1904", "KE1842", "KE1822", "RS9202", "KE1918", "KE1212", "KE1954", "KE1932", "KE1004", "LJ318", "KE1214",
+  "KE1906", "4V504", "KE1220", "KE1222", "KE1224", "RS9302", "KE1810", "KE1956", "KE1908", "LJ324", "KE1230",
+  "KE1008", "KE1232", "KE1234", "KE1236", "BX8206", "RS9402", "OZ8168", "KE1240", "KE1010", "KE1958", "KE1242",
+  "LJ330", "KE1244", "KE1012", "RS9104", "KE1210", "KE1006", "7C860", "KE1832", "OZ8182", "KE1252", "7C166", 
+  "KE1258", "KE1042", "KE1044", "KE1046", "KE1048", "OZ8166", "KE1892", "KE1282", "KE1972", "4V510", "BX8202",
+  "4V508", "KE1288", "KE1072", "TW9820", "BX8098", "BX8094", "BX8096", "BX8054", "4V5062", "LJ096", "OZ8070",
+  "LJ326", "KE1268", "KE1274", "LJ340", "KE1276", "KE1018", "LJ338", "OZ8998", "LJ336", "BX8016", "9C8569",
+  "RS914", "RS916", "KE1464", "TW9852", "TW9854", "TW9856", "TW9858", "7C612", "BX8302", "KE1040", "LJ546", 
+  "KE1076", "KE1074", "LJ542", "7C604", "4H1536", "9C856Q", "RF606T", "KE1496", "KE1470", "LJ172", "TW9860",
+  "7C682", "7C614", "TW9906", "RS944", "LJ492", "BX8310", "RS946", "RS942", "BX8312", "TW9922", "BX8314",
+  "OZ8174", "PO9697", "TW9842", "4V5052", "TW9844", "KE1280", "RS9162", "7C560", "4V5012", "TW9840", "TW9942",
+  "TW9944", "KE1724", "TW9946", "RS938", "TW9948", "TW9950", "LJ812", "7C772", "7C774", "LJ816", "LJ810", 
+  "7C160", "LJ808", "4V5014", "LJ804", "LJ834", "KE1078", "LJ818", "KE1070", "RS952", "7C622", "OZ8150",
+  "RS954", "OZ8152", "RS956", "7C624", "LJ442", "VI3813", "TW9822", "TW9824", "TW9830", "KE1016", "KE1022",
+  "KE1024", "TW9832", "KE1260", "KE1028", "TW9846", "KE1032", "TW9828", "KE1034", "TW858", "RS9264", "RS9262",
+  "7C864", "9C8625", "7C776", "7C866", "RS972", "RS974", "RS976", "TW942", "7C778", "RS958", "KE1716",
+  "TW9826", "KE1292", "4H1358", "KE8234", "BX8066", "7C876", "7C766", "7C664", "RF6041", "QH458", "5Y8227",
+  "TW9952", "TW9726", "TW9836", "RF6061", "LJ489", "LJ950", "LJ906", "LJ908", "LJ902", "LJ922", "LJ904", 
+  "RS9004", "LJ910", "LJ914", "RS9006", "7C588", "RF6021", "RF6141", "LJ482A", "OZ8170", "OZ821A", "BX8174",
+  "7C712", "7C764", "KE1014", "7C812", "TW9834", "TW944", "KE1020", "7C862", "TW744", "TW946", "KE1026",
+  "TW746", "OZ8908", "7C814", "7C714", "TW9744", "7C668", "OZ8752", "KE1894", "KE1710", "KE1706", "OZ2954",
+  "YP542T", "KE1718", "LJ334", "OZ8750", "OZ8754", "OZ8776", "BX8308", "TW758", "TW9908", "7C760", "KE1036",
+  "LJ550", "TW9838", "OZ8762", "OZ8756", "TW0718", "TW0726", "TW0732", "YP542", "YP546", "KE1482", "YP544", 
+  "LH8385", "3S580", "OZ8772", "LJ590", "OZ8764", "OZ8782", "TW738", "TW9924", "KE1494", "LJ928", "LJ916", 
+  "LJ978", "OZ8774", "KE1974", "7C872", "7C874", "LJ602", "4H162F", "4H1333", "KE1976", "TW9738", "TW7302",
+  "KE1484", "LJ588", "4H1548", "OZ8778", "7C666", "GA878", "OZ8784", "OZ8955", "LJ591", "RS992", "OZ8788",
+  "RS994", "TW822", "OZ8990", "7C170", "TW824", "TW826", "TW740", "TW9914", "TW828", "TW9912", "OZ8456",
+  "TW9710", "KE1994", "OZ8486", "7C884", "4V502A", "LH8403", "LJ488", "LJ982", "LJ984", "4H1332", "TW9718",
+  "BX8070", "4H1542", "4V5056", "TW9818", "KE152T", "KE154T", "4V5072", "TW834", "TW862", "TW866", "TW868", 
+  "TW870", "LJ536", "KE1366", "KE1368", "LJ538", "LJ692F", "KE1370", "BX802F", "KE1390", "OZ8968", "KE148P",
+  "KE1398", "KE194P", "7C932F", "LJ696F", "LJ694F", "TW3002", "OZ890A"
+)
+
+# 2. 매핑 규칙 정의 (정규표현식 사용: 문자열 맨 처음에 등장하는지 확인하기 위해 ^ 사용)
+replacements <- c(
+  "^KE" = "KAL", "^OZ" = "AAR", "^7C" = "JJA", "^LJ" = "JNA", 
+  "^TW" = "TWB", "^YP" = "APZ", "^RS" = "ASV", "^BX" = "ABL", "^RF" = "EOK"
+)
+
+# 3. 변환 실행
+converted_list <- str_replace_all(flight_list, replacements)
+
+# 4. 결과 출력 확인
+print(converted_list)
+```
+
+---------------------------------
+
+# 항공기 데이터 
+## (위 내용 모두 반영, 위 셀은 실행 안 해도 됨)
+```{r}
+flight.f <- read.csv("flightf.csv")
+```
+
+
+
+# 데이터 합치기(최종) ###################
+```{r}
+df <- domestic %>%
+  left_join(flight.f, by = "편명") %>%
+  select(-기종)
+#glimpse(df)
+head(df)
+write.csv(df, "df1.csv", row.names = FALSE)
+```
+
+
+#########################################
+# EDA
+## airport_final의 지연과 출발인 상태의 '지연시간' 분포 비교 그래프
+```{r}
+delayland <- airport_final[airport_final$상태=="출발"|airport_final$상태=="지연",]
+ggplot(delayland, aes(x = 상태, y = 지연시간_분, fill = 상태)) +
+  geom_boxplot(alpha = 0.6, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, alpha = 0.4, aes(color = 상태)) +
+  coord_cartesian(ylim = c(-30, 300)) +
+  scale_y_continuous(breaks = seq(-30, 300, by = 30)) + 
+  labs(
+    title = "상태별 지연시간(분) 분포 비교",
+    subtitle = "어느 정도 시간부터 '지연'으로 분류되는지 확인",
+    x = "항공 상태",
+    y = "계획 대비 출발 시간 차이 (분)"
+  ) +
+  theme_minimal() +
+  theme(text = element_text(family = "AppleGothic"), legend.position = "none") # 범례 숨기기
+```
+
+```{r}
+# 출발 데이터 중 상위 95%, 97.5%, 99%에 해당하는 지연 시간(분) 확인
+airport0 %>% 
+  filter(상태 == "출발") %>% 
+  summarise(
+    q95 = quantile(지연시간_분, 0.95, na.rm = TRUE),
+    q975 = quantile(지연시간_분, 0.975, na.rm = TRUE),
+    q99 = quantile(지연시간_분, 0.99, na.rm = TRUE)
+  )
+
+
+# airport_final : (결과동일함.)
+# domestic도 결과 동일함. 
+
+domestic %>% 
+  filter(상태 == "지연") %>% 
+  summarise(
+    q5 = quantile(지연시간_분, 0.05, na.rm = TRUE),
+    q2.5 = quantile(지연시간_분, 0.25, na.rm = TRUE),
+    q1 = quantile(지연시간_분, 0.1, na.rm = TRUE)
+  )
+
+
+delayland_domestic <- domestic[domestic$상태=="출발"|domestic$상태=="지연",]
+ggplot(delayland_domestic, aes(x = 상태, y = 지연시간_분, fill = 상태)) +
+  geom_boxplot(alpha = 0.6, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, alpha = 0.4, aes(color = 상태)) +
+  coord_cartesian(ylim = c(-30, 300)) +
+  scale_y_continuous(breaks = seq(-30, 300, by = 30)) + 
+  labs(
+    title = "상태별 지연시간(분) 분포 비교",
+    subtitle = "어느 정도 시간부터 '지연'으로 분류되는지 확인",
+    x = "항공 상태",
+    y = "계획 대비 출발 시간 차이 (분)"
+  ) +
+  theme_minimal() +
+  theme(text = element_text(family = "AppleGothic"), legend.position = "none")
+
+```
+
+```{r}
+library(ggplot2)
+delayland <- airport_final[airport_final$상태=="출발"|airport_final$상태=="지연",]
+
+# 두 그룹의 밀도 함수가 만나는 교차점 눈으로 확인하기
+ggplot(delayland, aes(x = 지연시간_분, fill = 상태)) +
+  geom_density(alpha = 0.5) +
+  coord_cartesian(xlim = c(-15, 100)) + # 겹치는 구간 집중 조명
+  theme(text = element_text(family = "AppleGothic"))+
+  labs(title = "출발/지연 밀도 교차점 확인")
+```
+
+## 지연:갑자기 진해지는 저 부분. 뭔지? 
+#출발인데 60분 넘는애들. 이거 뭐 클러스터링이라도 해봐야하나? >>했는데 일단 버림.
+
+```{r}
+# 출발이면서 60분 이상 지연된 자료중 춘추항공 (15개. )
+#target_with_evidence[target_with_evidence$항공사=="춘추항공",]
+#airport.c <- airport0 %>% 
+#  filter(
+    # 데이터 삭제
+#    !(항공사 == "춘추항공" & 상태 == "출발" & 지연시간_분 >= 60)
+#  )
+
+```
+
+
+
+delayland <- airport.c[airport.c$상태=="출발"|airport.c$상태=="지연",]
+ggplot(delayland, aes(x = 상태, y = 지연시간_분, fill = 상태)) +
+  geom_boxplot(alpha = 0.6, outlier.shape = NA) + 
+  geom_jitter(width = 0.2, alpha = 0.4, aes(color = 상태)) +
+  coord_cartesian(ylim = c(-30, 200)) +
+  scale_y_continuous(breaks = seq(-30, 200, by = 10)) + 
+  labs(
+    title = "상태별 지연시간(분) 분포 비교",
+    subtitle = "어느 정도 시간부터 '지연'으로 분류되는지 확인",
+    x = "항공 상태",
+    y = "계획 대비 출발 시간 차이 (분)"
+  ) +
+  theme_minimal() +
+  theme(text = element_text(family = "AppleGothic"), legend.position = "none") # 범례 숨기기
+
+
+
+
+airport.c %>%
+  filter(상태 == "출발" & 지연시간_분 > 300)
+##편명 계획시간 오타 수정
+
+
+
+## 지연 원인 그래프
+```{r}
+table(delayland$지연원인)
+library(ggplot2)
+
+library(ggplot2)
+library(dplyr)
+library(forcats) # fct_infreq() 함수를 쓰기 위해 필요 (tidyverse에 포함)
+
+# 1. 너무 많은 NA 데이터를 제외하고 그래프 그리기 (원한다면 filter 부분 제외 가능)
+delayland %>% 
+  filter(!is.na(지연원인)) %>% 
+  
+  # fct_infreq(지연원인)은 개수가 많은 순서대로 막대를 정렬해 줘
+  ggplot(aes(x = fct_infreq(지연원인))) + 
+  geom_bar(fill = "darkgreen") + # 예쁜 파란색 계열로 변경
+  
+  # 🌟 핵심 1: 그래프를 가로로 눕혀서 긴 글자가 잘 보이게 만듦
+  coord_flip() + 
+  
+  labs(
+    title = "지연원인별 발생 건수 (많은 순)",
+    x = "지연 원인",
+    y = "발생 건수 (Count)"
+  ) +
+  theme_minimal() +
+  theme(
+    text = element_text(family = "NanumGothic"), # Mac 사용자는 "AppleGothic"
+    # 🌟 핵심 2: 눕혔을 때의 y축(원래 x축이었던 곳) 글씨를 깔끔하게 정렬
+    axis.text.y = element_text(size = 10, hjust = 1) 
+  )
+
+
+```
+
+
+
+
+## 결항이 있는 날 분석 (취소 3건이상) (앞으로 할 것) ########3
+### 월별 총 항공기 취소 건수 확인
+```{r}
+library(dplyr)
+cancel<- airport %>%
+  filter(상태 == "취소")
+c.date <- unique(cancel$일자)
+
+cancel.d<- domestic %>%
+    filter(상태 == "취소") %>%
+   count(날짜)
+cancel.d <- cancel.d %>%
+  mutate(
+    연 = year(날짜),
+    월 = month(날짜)
+  )
+monthlycancel.d <- cancel.d %>%
+  group_by(월) %>% 
+  summarise(월별_총취소건수 = sum(n, na.rm = TRUE))
+monthlycancel.d
+
+
+cancel.3 <- cancel.d %>%
+  filter(n >=3)
+
+cancel.3 <- cancel.3 %>%
+  mutate(
+    연 = year(날짜),
+    월 = month(날짜)
+  )
+
+monthlycancel <- cancel.3 %>%
+  group_by(월) %>% 
+  summarise(월별_총취소건수 = sum(n, na.rm = TRUE))
+monthlycancel
+#비행기 결항이 발생한 날의 전체 운항기록
+#including.c <- domestic %>%
+#  filter(날짜 %in% c.date)
+#including.c
+```
+
+
+```{r}
+plot_data <- monthlycancel.d %>% 
+  mutate(
+    is_max = (월별_총취소건수 == max(월별_총취소건수)),
+    월_fact = factor(월,
+                    levels = 1:12,
+                    labels = paste0(1:12, "월"))
+  )
+
+ggplot(plot_data,
+       aes(x = 월_fact,
+           y = 월별_총취소건수,
+           fill = is_max)) +
+  geom_chicklet(
+    width = 0.7,
+    radius = grid::unit(6, "pt"),  # 둥근 정도
+    show.legend = FALSE
+  ) +
+
+  scale_fill_manual(
+    values = c(
+      "FALSE" = "darkgreen",
+      "TRUE"  = "honeydew"
+    )
+  ) +
+
+  theme_minimal() +
+  labs(
+  title = "<span style='letter-spacing:0.5px;'>월별 총 항공기 취소 건수 현황</span>",
+    x = "운항 월",
+    y = "총 취소 건수 (건)"
+  ) +
+
+  theme(
+      plot.title = ggtext::element_markdown(
+    size = 18,
+    face = "bold",
+    hjust = 0.5
+  ),
+
+    axis.text = element_text(
+      size = 11,
+      color = "black"
+    ),
+
+    axis.title = element_text(
+      size = 12,
+      face = "bold"
+    ),
+
+    panel.grid.major.x = element_blank(),
+
+    text = element_text(
+      family = "NanumGothic"
+    )
+  )
+```
+얘가 최종인듯. 
+```{r}
+library(dplyr)
+library(ggplot2)
+library(ggchicklet)
+library(ggtext)
+
+plot_data <- monthlycancel %>% 
+  mutate(
+    is_max = (월별_총취소건수 == max(월별_총취소건수)),
+    월_fact = factor(월,
+                    levels = 1:12,
+                    labels = paste0(1:12, "월"))
+  )
+
+ggplot(plot_data,
+       aes(x = 월_fact,
+           y = 월별_총취소건수,
+           fill = is_max)) +
+
+  # 👇 여기만 바뀜!
+  geom_chicklet(
+    width = 0.7,
+    radius = grid::unit(6, "pt"),  # 둥근 정도
+    show.legend = FALSE
+  ) +
+
+  scale_fill_manual(
+    values = c(
+      "FALSE" = "darkgreen",
+      "TRUE"  = "gold"
+    )
+  ) +
+
+  theme_minimal() +
+  labs(
+  title = "<span style='letter-spacing:0.5px;'>월별 총 항공기 취소 건수 현황</span>",
+    x = "운항 월",
+    y = "총 취소 건수 (건)"
+  ) +
+
+  theme(
+      plot.title = ggtext::element_markdown(
+    size = 18,
+    face = "bold",
+    hjust = 0.5
+  ),
+
+    axis.text = element_text(
+      size = 11,
+      color = "black"
+    ),
+
+    axis.title = element_text(
+      size = 12,
+      face = "bold"
+    ),
+
+    panel.grid.major.x = element_blank(),
+
+    text = element_text(
+      family = "NanumGothic"
+    )
+  )
+```
+
+### 월별 취소 건수
+```{r}
+library(dplyr)
+library(ggplot2)
+library(ggchicklet)
+library(scales)
+
+# 1. 연도별, 월별 '순수 월간 총 취소 건수' 계산
+plot_cancel_monthly <- cancel.d %>%
+  # 🌟 핵심: 연도와 월을 기준으로 그룹을 묶어줍니다.
+  group_by(연, 월) %>% 
+  # 각 월에 해당하는 일별 취소 건수(n)를 다 더해줍니다 (그 월만의 총합 누적!)
+  summarise(월별_총취소건수 = sum(n, na.rm = TRUE)) %>% 
+  ungroup() %>% 
+  # ggplot 시각화를 위한 범주형 변환
+  mutate(
+    월_fact = factor(월, levels = 1:12, labels = paste0(1:12, "월")),
+    연_fact = factor(연)
+  )
+
+# 2. 3개년 비교 막대그래프 그리기
+ggplot(plot_cancel_monthly, aes(x = 월_fact, y = 월별_총취소건수, fill = 연_fact)) +
+  
+  # position_dodge로 연도별 막대 3개를 나란히 배치
+  geom_chicklet(position = position_dodge(width = 0.8), 
+                radius = grid::unit(1.5, "mm"), 
+                width = 0.7) +
+  
+  # 🎨 그린(Green) 톤온톤 배색
+  scale_fill_manual(values = c("2023" = "#A2D149",   # 연한 연두
+                               "2024" = "#4CAF50",   # 중간 초록
+                               "2025" = "#004D40"),  # 딥 그린
+                    name = "운항 연도") +
+  
+  theme_minimal() +
+  labs(title = "연도별 월간 취소 건수 비교",
+       subtitle = "2023~2025년",
+       x = "운항 월",
+       y = "총 취소 건수 (건)") +
+  
+  # Y축 콤마 표기
+  scale_y_continuous(labels = comma) +
+  
+  theme(
+    text = element_text(family = "NanumGothic"),
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(color = "grey30", size = 11, hjust = 0.5),
+    axis.text = element_text(size = 11, color = "black"),
+    panel.grid.major.x = element_blank()
+  )
+```
+```{r}
+library(dplyr)
+library(ggplot2)
+library(ggchicklet)
+library(scales)
+
+# 1. 데이터 정렬 및 연도별 누적합(cumsum) 계산
+plot_cancel <- cancel.d %>%
+  # 월 순서대로 누적하기 위해 연도와 월 순으로 정렬
+  arrange(연, 월) %>% 
+  # 🌟 핵심: 연도별로 그룹을 묶어서 해당 연도 안에서만 누적되게 함
+  group_by(연) %>% 
+  mutate(
+    누적취소건수 = cumsum(n)
+  ) %>% 
+  # 다시 월별로 뭉쳐서 그래프를 그려야 하므로 그룹 해제
+  ungroup() %>% 
+  mutate(
+    월_fact = factor(월, levels = 1:12, labels = paste0(1:12, "월")),
+    연_fact = factor(연) # 색상을 따로 지정하기 위해 범주형으로 변환
+  )
+
+# 2. 3개년 비교 막대그래프 그리기
+ggplot(plot_cancel, aes(x = 월_fact, y = 누적취소건수, fill = 연_fact)) +
+  
+  # 🌟 position = "dodge"를 주면 막대 3개가 겹치지 않고 나란히 배치됨!
+  geom_chicklet(position = position_dodge(width = 0.8), 
+                radius = grid::unit(1, "mm"), # 나란히 있을 땐 둥글기를 살짝 줄이는 게 예쁨
+                width = 0.7) +
+  
+  scale_fill_manual(values = c("2023" = "#A2D149",   # 연한 연두
+                               "2024" = "#4CAF50",   # 중간 초록
+                               "2025" = "#004D40"),  # 딥 그린 (가장 최신년도 강조)
+                    name = "운항 연도") +
+  
+  theme_minimal() +
+  labs(title = "연도별 월간 누적 취소 건수 비교",
+       subtitle = "2023~2025년",
+       x = "운항 월",
+       y = "누적 취소 건수 (누계)") +
+  
+  # Y축 지수 표기 방지 및 천 단위 콤마
+  scale_y_continuous(labels = comma) +
+  
+  theme(
+    text = element_text(family = "NanumGothic"),
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(color = "grey30", size = 11, hjust = 0.5),
+    axis.text = element_text(size = 11, color = "black"),
+    panel.grid.major.x = element_blank() # 세로 격자선 제거
+  )
+```
+
+
+
+
+## 목적지 분석
+```{r}
+dest <- airport %>%
+  count(도착지) %>%
+  arrange(desc(n))
+dest10 <- dest %>%
+  slice_head(n=15)
+```
+
+### 운항횟수 상위 15개 도착지 현황 그래프
+```{r}
+
+library(dplyr)
+library(ggplot2)
+library(ggchicklet)
+library(scales)   
+library(ggbreak)  
+
+plot_dest <- dest10 %>% 
+  mutate(
+    is_max = (n == max(n)),
+    도착지 = reorder(도착지, -n) 
+  )
+
+ggplot(plot_dest, aes(x = 도착지, y = n, fill = is_max)) +
+  geom_chicklet(radius = grid::unit(2, "mm"), show.legend = FALSE, width = 0.75) +
+  scale_fill_manual(values = c("FALSE" = "darkgreen", "TRUE" = "darkseagreen")) +
+  theme_minimal() +
+  labs(title = "운항 횟수 상위 15개 도착지 현황",
+       subtitle = "2020.01~2025.12",
+       x = "도착 공항",
+       y = "운항 횟수 (건)") +
+  
+  # 🌟 지수 표기를 없애고 100,000 형태로 콤마 찍기
+  scale_y_continuous(labels = comma) +
+  
+  # 🌟 물결 표시로 축 자르기! 
+#  scale_y_break(c(80000, 200000), space = 0.5) + 
+  
+  theme(
+    text = element_text(family = "NanumGothic"), # 나눔고딕 적용
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(color = "grey30", size = 11, hjust = 0.5),
+    
+    # x축 공항 이름이 15개나 되므로 겹치지 않게 살짝 기울여줍니다 (45도)
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 10, color = "black"),
+    axis.text.y = element_text(size = 10, color = "black"),
+    
+    # 격자선 정리
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+```
+
+
+```{r}
+library(remotes)
+remotes::install_github("hrbrmstr/ggchicklet")
+```
+
+

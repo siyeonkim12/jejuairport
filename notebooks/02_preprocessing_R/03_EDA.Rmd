@@ -1,0 +1,1741 @@
+---
+title: "EDA_final"
+author: "siyeon kim"
+date: "2026-06-07"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# 데이터 수정
+```{r}
+library(dplyr)
+tnwjd0 <- read.csv("df.ml0all.csv")
+tnwjd0 <- tnwjd0 %>% 
+  mutate(
+    # 1. 기종 이름 변경 (기존 코드 유지)
+    기종_clean = case_when(
+      기종_clean == "B737-9B5" ~ "B737-800",
+      TRUE ~ 기종_clean
+    ),
+    
+    # 2. 좌석수 수정 및 오기입(785) 결측치 처리
+    좌석수_clean = case_when(
+      좌석수_clean == 785 ~ NA_integer_, # 💡 [추가] 785석은 결측치(NA)로 변경!
+      기종_clean == "A380" ~ 495,
+      기종_clean == "B777-300ER" ~ 264,
+      TRUE ~ 좌석수_clean
+    )
+  )
+write.csv(tnwjd0,"df.ml0allf.csv")
+qnstjr0 <- tnwjd0
+
+
+
+tnwjd6 <- read.csv("df.ml6all.csv")
+tnwjd6 <- tnwjd6 %>% 
+  mutate(
+    # 1. 기종 이름 변경 (기존 코드 유지)
+    기종_clean = case_when(
+      기종_clean == "B737-9B5" ~ "B737-800",
+      TRUE ~ 기종_clean
+    ),
+    
+    # 2. 좌석수 수정 및 오기입(785) 결측치 처리
+    좌석수_clean = case_when(
+      좌석수_clean == 785 ~ NA_integer_, # 💡 [추가] 785석은 결측치(NA)로 변경!
+      기종_clean == "A380" ~ 495,
+      기종_clean == "B777-300ER" ~ 264,
+      TRUE ~ 좌석수_clean
+    )
+  )
+write.csv(tnwjd6,"df.ml6allf.csv")
+qnstjr6 <- tnwjd6
+
+
+
+tnwjd12 <- read.csv("df.ml12all.csv")
+tnwjd12 <- tnwjd12 %>% 
+  mutate(
+    # 1. 기종 이름 변경 (기존 코드 유지)
+    기종_clean = case_when(
+      기종_clean == "B737-9B5" ~ "B737-800",
+      TRUE ~ 기종_clean
+    ),
+    
+    # 2. 좌석수 수정 및 오기입(785) 결측치 처리
+    좌석수_clean = case_when(
+      좌석수_clean == 785 ~ NA_integer_, # 💡 [추가] 785석은 결측치(NA)로 변경!
+      기종_clean == "A380" ~ 495,
+      기종_clean == "B777-300ER" ~ 264,
+      TRUE ~ 좌석수_clean
+    )
+  )
+write.csv(tnwjd12,"df.ml12allf.csv")
+qnstjr12 <- tnwjd12
+
+
+
+tnwjd18 <- read.csv("df.ml18all.csv")
+tnwjd18 <- tnwjd18 %>% 
+  mutate(
+    # 1. 기종 이름 변경 (기존 코드 유지)
+    기종_clean = case_when(
+      기종_clean == "B737-9B5" ~ "B737-800",
+      TRUE ~ 기종_clean
+    ),
+    
+    # 2. 좌석수 수정 및 오기입(785) 결측치 처리
+    좌석수_clean = case_when(
+      좌석수_clean == 785 ~ NA_integer_, # 💡 [추가] 785석은 결측치(NA)로 변경!
+      기종_clean == "A380" ~ 495,
+      기종_clean == "B777-300ER" ~ 264,
+      TRUE ~ 좌석수_clean
+    )
+  )
+write.csv(tnwjd18,"df.ml18allf.csv")
+qnstjr18 <- tnwjd18
+```
+
+```{r}
+#tnwjd0 %>% 
+#  filter(기종_clean=="B777-300ER")
+unique(tnwjd0$좌석수_clean)
+```
+
+
+
+## weather 변수에 따른 상태 EDA
+```{r}
+qnstjr0 <- read.csv("df.ml0all.csv")
+qnstjr6 <- read.csv("df.ml6all.csv")
+qnstjr12 <- read.csv("df.ml12all.csv")
+qnstjr18 <- read.csv("df.ml18all.csv")
+#qnstjr0
+```
+
+# 
+```{r}
+dff <- read.csv("df2021_2025.csv")
+```
+
+
+### eff_weather_severity 분석중
+```{r}
+library(dplyr)
+qnstjr0 %>%
+  group_by(eff_weather_severity) %>%
+  count(상태)
+
+qnstjr0 %>%
+  group_by(eff_weather_severity) %>%
+  count(eff_is_precip)
+
+qnstjr0 %>%
+  group_by(eff_weather_severity) %>%
+  count(eff_is_snow)
+
+qnstjr0 %>%
+  group_by(eff_weather_severity) %>%
+  count(eff_is_rain) ## 잘 코딩 됨 확인함. 
+```
+
+
+# EDA
+## 색상 정의 (blue, green, purple, pink)
+```{r}
+
+my_year_palettes <- list(
+  # 🌊 시원한 블루 그라데이션 (기존 조합)
+  blue = c(
+    #"2020" = "#B3E5FC", 
+    "2021" = "#81D4FA", "2022" = "#29B6F6",
+    "2023" = "#0288D1", "2024" = "#01579B", "2025" = "#0D1B2A"
+  ),
+  
+  # 🌿 싱그러운 그린 그라데이션 (파스텔 시작 ➡️ 딥그린 종착)
+  green = c(
+   # "2020" = "#C8E6C9",   # 연한 파스텔 새싹 초록
+    "2021" = "#A5D6A7",   # 싱그러운 잔디 연두
+    "2022" = "#66BB6A",   # 선명하고 활기찬 초록
+    "2023" = "#4CAF50",   # 묵직하고 안정적인 중간 초록
+    "2024" = "#2E7D32",   # 짙은 숲 속의 그린
+    "2025" = "#004D40"    # 아주 깊은 청록색 (종착점)
+  ),
+  
+  # 🔮 신비로운 퍼플 그라데이션 (라벤더 ➡️ 딥 바이올렛)
+  purple = c(
+#    "2020" = "#E1BEE7",   # 은은하고 부드러운 라벤더 핑크
+    "2021" = "#E1BEE7",   # 화사한 파스텔 보라
+    "2022" = "#BA68C8",   # 깨끗한 오키드 퍼플
+    "2023" = "#9C27B0",   # 선명한 미디엄 바이올렛
+    "2024" = "#7B1FA2",   # 고급스럽고 짙은 보라
+    "2025" = "#4A148C"    # 깊고 묵직한 다크 퍼플
+  ),
+  
+  # 🌸 상큼한 핑크 그라데이션 (벚꽃 ➡️ 활기찬 마젠타)
+  pink = c(
+ #   "2020" = "#F8BBD0",   # 수줍은 봄날의 벚꽃 핑크
+    "2021" = "#F48FB1",   # 사랑스러운 딸기우유 핑크
+    "2022" = "#F06292",   # 톡톡 튀는 화사한 핫핑크
+    "2023" = "#E91E63",   # 선명하고 짙은 로즈 핑크
+    "2024" = "#C2185B",   # 세련된 자두 빛 루비 핑크
+    "2025" = "#880E4F"    # 깊고 매혹적인 딥 와인 마젠타
+  )
+)
+
+scale_fill_year <- function(palette = blue) {
+  # 입력된 문자(예: blue)를 따옴표가 있는 "blue" 문자열로 강제 치환해주는 R의 특수 마법입니다.
+  pal_name <- deparse(substitute(palette))
+  
+  # 리스트에서 이름에 맞는 색상 벡터를 꺼내서 ggplot에 주입합니다.
+  scale_fill_manual(values = my_year_palettes[[pal_name]])
+}
+```
+
+```{r}
+library(dplyr)
+library(lubridate)
+
+# 1. 기본 취소 데이터 추출 및 연/월 추가
+cancel_base <- dff %>%
+  filter(상태 == "취소") %>%
+  mutate(
+    연 = year(날짜),
+    월 = month(날짜)
+  )
+
+# 2. 날짜별 취소 건수 카운트 (이제 'n' 열이 확실하게 존재합니다)
+cancel.d <- cancel_base %>%
+  count(날짜, 연, 월) # 연, 월을 함께 넣어주면 나중에 쓰기 편합니다.
+
+# 3. 월별 총 취소 건수 계산 (문제의 구간 해결!)
+monthlycancel.d <- cancel.d %>%
+  group_by(월) %>% 
+  summarise(월별_총취소건수 = sum(n, na.rm = TRUE))
+
+print("--- 월별 총 취소 건수 ---")
+print(monthlycancel.d)
+
+
+# 4. 하루에 취소 건수가 3건 이상인 날만 필터링
+cancel.3 <- cancel.d %>%
+  filter(n >= 3)
+
+# 5. 3건 이상 취소된 날들의 월별 총 취소 건수 계산
+monthlycancel <- cancel.3 %>%
+  group_by(월) %>% 
+  summarise(월별_총취소건수 = sum(n, na.rm = TRUE))
+
+print("--- 하루 3건 이상 취소된 날의 월별 총 취소 건수 ---")
+print(monthlycancel)
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(ggchicklet)
+library(ggtext)
+
+plot_data <- monthlycancel %>% 
+  mutate(
+    is_max = (월별_총취소건수 == max(월별_총취소건수)),
+    월_fact = factor(월,
+                    levels = 1:12,
+                    labels = paste0(1:12, "월"))
+  )
+
+ggplot(plot_data,
+       aes(x = 월_fact,
+           y = 월별_총취소건수,
+           fill = is_max)) +
+
+  # 👇 여기만 바뀜!
+  geom_chicklet(
+    width = 0.7,
+    radius = grid::unit(6, "pt"),  # 둥근 정도
+    show.legend = FALSE
+  ) +
+
+  scale_fill_manual(
+    values = c(
+      "FALSE" = "darkgreen",
+      "TRUE"  = "gold"
+    )
+  ) +
+
+  theme_minimal() +
+  labs(
+  title = "<span style='letter-spacing:0.5px;'>월별 총 항공기 취소 건수 현황</span>",
+    x = "운항 월",
+    y = "총 취소 건수 (건)"
+  ) +
+
+  theme(
+      plot.title = ggtext::element_markdown(
+    size = 18,
+    face = "bold",
+    hjust = 0.5
+  ),
+
+    axis.text = element_text(
+      size = 11,
+      color = "black"
+    ),
+
+    axis.title = element_text(
+      size = 12,
+      face = "bold"
+    ),
+
+    panel.grid.major.x = element_blank(),
+
+    text = element_text(
+      family = "NanumGothic"
+    )
+  )
+```
+
+### 월별 취소 건수
+```{r}
+library(dplyr)
+library(ggplot2)
+library(ggchicklet)
+library(scales)
+
+# 1. 연도별, 월별 '순수 월간 총 취소 건수' 계산
+plot_cancel_monthly <- cancel.d %>%
+  # 🌟 핵심: 연도와 월을 기준으로 그룹을 묶어줍니다.
+  group_by(연, 월) %>% 
+  # 각 월에 해당하는 일별 취소 건수(n)를 다 더해줍니다 (그 월만의 총합 누적!)
+  summarise(월별_총취소건수 = sum(n, na.rm = TRUE)) %>% 
+  ungroup() %>% 
+  # ggplot 시각화를 위한 범주형 변환
+  mutate(
+    월_fact = factor(월, levels = 1:12, labels = paste0(1:12, "월")),
+    연_fact = factor(연)
+  )
+
+# 2. 3개년 비교 막대그래프 그리기
+ggplot(plot_cancel_monthly, aes(x = 월_fact, y = 월별_총취소건수, fill = 연_fact)) +
+  
+  # position_dodge로 연도별 막대 3개를 나란히 배치
+  geom_chicklet(position = position_dodge(width = 0.8), 
+                radius = grid::unit(1.5, "mm"), 
+                width = 0.7) +
+  
+  # 🎨 그린(Green) 톤온톤 배색
+  scale_fill_manual(values = c("2020" = "#C8E6C9",   # 가장 은은하고 밝은 우윳빛 연두 (시작점)
+  "2021" = "#A5D6A7",   # 연한 파스텔 새싹 초록
+  "2022" = "#81C784",   # 싱그러운 허브 초록
+  
+  # --- 기존에 가지고 있던 색상 라인업 ---
+  "2023" = "#A2D149",   # 연한 연두
+  "2024" = "#4CAF50",   # 중간 초록
+  "2025" = "#004D40"),  # 딥 그린
+                    name = "운항 연도") +
+  
+  theme_minimal() +
+  labs(title = "연도별 월간 취소 건수 비교",
+       subtitle = "2021~2025년",
+       x = "운항 월",
+       y = "총 취소 건수 (건)") +
+  
+  # Y축 콤마 표기
+  scale_y_continuous(labels = comma) +
+  
+  theme(
+    text = element_text(family = "NanumGothic"),
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(color = "grey30", size = 11, hjust = 0.5),
+    axis.text = element_text(size = 11, color = "black"),
+    panel.grid.major.x = element_blank()
+  )
+```
+
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(ggchicklet)
+library(scales)
+
+# 1. 데이터 정렬 및 연도별 누적합(cumsum) 계산
+plot_cancel <- cancel.d %>%
+  # 월 순서대로 누적하기 위해 연도와 월 순으로 정렬
+  arrange(연, 월) %>% 
+  # 🌟 핵심: 연도별로 그룹을 묶어서 해당 연도 안에서만 누적되게 함
+  group_by(연) %>% 
+  mutate(
+    누적취소건수 = cumsum(n)
+  ) %>% 
+  # 다시 월별로 뭉쳐서 그래프를 그려야 하므로 그룹 해제
+  ungroup() %>% 
+  mutate(
+    월_fact = factor(월, levels = 1:12, labels = paste0(1:12, "월")),
+    연_fact = factor(연) # 색상을 따로 지정하기 위해 범주형으로 변환
+  )
+
+# 2. 3개년 비교 막대그래프 그리기
+ggplot(plot_cancel, aes(x = 월_fact, y = 누적취소건수, fill = 연_fact)) +
+  
+  # 🌟 position = "dodge"를 주면 막대 3개가 겹치지 않고 나란히 배치됨!
+  geom_chicklet(position = position_dodge(width = 0.8), 
+                radius = grid::unit(1, "mm"), # 나란히 있을 땐 둥글기를 살짝 줄이는 게 예쁨
+                width = 0.7) +
+  
+  scale_fill_manual(values = c("2020" = "#E8F5E9",   # 가장 은은하고 밝은 우윳빛 연두 (시작점)
+  "2021" = "#C8E6C9",   # 연한 파스텔 새싹 초록
+  "2022" = "#81C784",   # 싱그러운 허브 초록
+  
+  # --- 기존에 가지고 있던 색상 라인업 ---
+  "2023" = "#A2D149",   # 연한 연두
+  "2024" = "#4CAF50",   # 중간 초록
+  "2025" = "#004D40"),  # 딥 그린 (가장 최신년도 강조)
+                    name = "운항 연도") +
+  
+  theme_minimal() +
+  labs(title = "연도별 월간 누적 취소 건수 비교",
+       subtitle = "2021~2025년",
+       x = "운항 월",
+       y = "누적 취소 건수 (누계)") +
+  
+  # Y축 지수 표기 방지 및 천 단위 콤마
+  scale_y_continuous(labels = comma) +
+  
+  theme(
+    text = element_text(family = "NanumGothic"),
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(color = "grey30", size = 11, hjust = 0.5),
+    axis.text = element_text(size = 11, color = "black"),
+    panel.grid.major.x = element_blank() # 세로 격자선 제거
+  )
+```
+
+
+## 운항 건수 연도별 그래프
+```{r}
+library(dplyr)
+library(ggplot2)
+
+# 1. 📊 [데이터 집계] 년도별, 월별 총 항공편수(행 개수) 계산하기
+df_graph_data <- dff %>%
+  group_by(년, 월) %>%
+  summarise(총_항공편수 = n(), .groups = "drop") %>%
+  mutate(
+    년 = factor(년, levels = c("2021", "2022", "2023", "2024", "2025")),
+    월 = factor(paste0(월, "월"), levels = paste0(1:12, "월"))
+  )
+
+
+# 3. 📈 [그래프 그리기] ggplot2 출격!
+ggplot(df_graph_data, aes(x = 월, y = 총_항공편수, fill = 년)) +
+  # 막대그래프 그리되, 연도별로 나란히 서도록 position = position_dodge() 사용
+  geom_col(position = position_dodge(width = 0.85), width = 0.75) +
+  
+  # 우리가 정한 맞춤형 색상 스케일 적용
+  scale_fill_year(blue) +  # 👈 미리 정의해둔 함수를 여기에 '쏙' 넣으면 끝! +
+  
+  # 라벨 및 타이틀 세팅
+  labs(
+    title = "연도별 월간 총 항공편수 비교",
+    subtitle = "2021년 ~ 2025년 (출발+지연+취소 포함)",
+    x = "운항 월",
+    y = "총 항공편수 (건)",
+    fill = "운항 연도"
+  ) +
+  
+  # 깔끔한 테마 및 디자인 디테일 적용 (보내준 이미지 느낌 재현)
+  theme_minimal(base_family = "NanumGothic") + # 한글 깨짐 방지 폰트 (상황에 맞게 수정 가능)
+  theme(
+    plot.title = element_text(face = "bold", size = 18, hjust = 0.5, margin = margin(b = 5)),
+    plot.subtitle = element_text(size = 12, color = "grey40", hjust = 0.5, margin = margin(b = 20)),
+    axis.title = element_text(face = "bold", size = 12),
+    axis.text = element_text(size = 11, color = "black"),
+    panel.grid.major.x = element_blank(), # 세로 격자선 제거해서 깔끔하게
+    panel.grid.minor = element_blank(),
+    legend.title = element_text(face = "bold", size = 12),
+    legend.text = element_text(size = 11),
+    legend.position = "right"
+  )
+```
+
+
+```{r}
+# 비율 및 라벨 위치 계산
+df_status <- data.frame(
+  상태 = c("출발", "지연", "취소"),
+  n = c(318002, 84216, 3774)
+)
+
+# 순서 고정 (출발 -> 지연 -> 취소)
+df_status$상태 <- factor(df_status$상태, levels = c("출발", "지연", "취소"))
+df_donut <- df_status %>%
+  mutate(
+    비율 = n / sum(n),
+    ymax = cumsum(비율),
+    ymin = c(0, head(ymax, n = -1)),
+    label_pos = (ymax + ymin) / 2,
+    label_text = paste0(상태, "\n", scales::comma(n), "건\n(", round(비율 * 100, 1), "%)")
+  )
+
+# 도넛 차트 그리기
+ggplot(df_donut, aes(ymax = ymax, ymin = ymin, xmax = 4, xmin = 3, fill = 상태)) +
+  geom_rect(show.legend = FALSE) +
+  coord_polar(theta = "y") + # 원형으로 말아주기
+  xlim(c(2.5, 4)) +            # 가운데 구멍 뚫어서 도넛 만들기
+  
+  # 도넛 안쪽에 라벨 쏙 집어넣기
+  geom_text(aes(x = 3.5, y = label_pos, label = label_text), size = 4, fontface = "bold", color = "white") +
+  
+  scale_fill_manual(values = c("출발" = "#004D40", "지연" = "#2E7D32", "취소" = "#A5D6A7")) +
+  labs(title = "제주공항 운항 상태별 비율",  subtitle = "2021년 ~ 2025년") +
+  theme_void(base_family = "NanumGothic") + # 격자선 다 지우고 하얗게
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5, margin = margin(t = 20, b = 10)),
+    plot.subtitle = element_text(size = 12, color = "grey40", hjust = 0.5, margin = margin(b = 5))
+  )
+```
+
+## 제주공항 시간대별 일평균 운항 편수 추이(6년 개별)
+```{r}
+library(dplyr)
+library(stringr)
+library(ggplot2)
+
+# 1. 🕒 [시간대 변수 만들기 단계 - 0시(H 없음) 완벽 예외 처리]
+df_hourly <- dff %>%
+  mutate(
+    시간대 = if_else(
+      # 조건: 계획시간 문자열에 'H'가 포함되어 있는가?
+      str_detect(계획시간, "H"),
+      # [참] H가 있다면: 원래대로 H 앞의 숫자를 추출해서 시간으로 씁니다.
+      as.integer(str_extract(계획시간, "\\d+")),
+      # [거짓] H가 없다면 (예: "30M 0S"): H(시간)가 생략된 것이므로 '0시'로 강제 지정!
+      0L  # (0L은 R에서 정수형 0을 의미해요)
+    )
+  ) %>%
+  # 혹시 모를 결측치 완벽 방어
+  filter(!is.na(시간대)) %>%
+  
+  # 날짜별, 연도별, 시간대별로 실제 운항한 총 횟수를 먼저 카운트
+  group_by(날짜, 년, 시간대) %>%
+  summarise(운항건수 = n(), .groups = "drop")
+
+
+# 2. 🧮 [평균 운항 편수 계산] (기존과 동일)
+df_hourly_avg <- df_hourly %>%
+  group_by(년, 시간대) %>%
+  summarise(평균_운항편수 = mean(운항건수), .groups = "drop") %>%
+  mutate(
+    년 = factor(년, levels = c("2021", "2022", "2023", "2024", "2025"))
+  )
+
+
+# 3. 📈 [선 그래프 그리기] (원하는 색상 팔레트 적용 가능)
+ggplot(df_hourly_avg, aes(x = 시간대, y = 평균_운항편수, color = 년, group = 년)) +
+  geom_line(size = 1.2) +
+  geom_point(size = 2) +
+  
+  # 원하는 4대 천왕 색상표 쏙 넣기 (예: blue, green, purple, pink)
+scale_color_manual(values = my_year_palettes$blue) +  
+  
+  # X축 범위를 딱 비행기가 다니는 0시부터 23시까지만 정갈하게 제한
+  scale_x_continuous(
+    breaks = seq(0, 23, by = 2), 
+    labels = paste0(seq(0, 23, by = 2), "시"),
+    limits = c(0, 23)
+  ) +
+  
+  labs(
+    title = "연도별 시간대별 일평균 운항 편수 추이",
+    subtitle = "2021년 ~ 2025년 제주공항 국내선 기준",
+    x = "시간대 (시)",
+    y = "일평균 운항 편수 (대)",
+    color = "운항 연도"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank()
+  )
+```
+
+## 제주공항 시간대별 일평균 운항 편수 추이(6년 평균)
+```{r}
+library(dplyr)
+library(stringr)
+library(ggplot2)
+
+# 1. 🕒 [시간대 변수 만들기 & 일별/시간대별 집계]
+df_hourly_total <- dff %>%
+  mutate(
+    # H가 없으면 0시, 있으면 숫자만 추출 (30시 버그 완벽 방어)
+    시간대 = if_else(
+      str_detect(계획시간, "H"),
+      as.integer(str_extract(계획시간, "\\d+")),
+      0L
+    )
+  ) %>%
+  filter(!is.na(시간대)) %>%
+  # 날짜별, 시간대별로 실제 운항한 총 횟수를 먼저 카운트!
+  group_by(날짜, 시간대) %>%
+  summarise(운항건수 = n(), .groups = "drop")
+
+
+# 2. 🧮 [6개년 통산 평균 운항 편수 계산] 
+# 연도 구분 없이 모든 날짜를 통틀어 '시간대별 하루 평균' 계산
+df_hourly_total_avg <- df_hourly_total %>%
+  group_by(시간대) %>%
+  summarise(평균_운항편수 = mean(운항건수), .groups = "drop")
+
+
+# 3. 📈 [단일 선 그래프로 시각화]
+ggplot(df_hourly_total_avg, aes(x = 시간대, y = 평균_운항편수)) +
+  # 6개년 통산 선이므로 조금 더 두껍고 묵직하게 (size = 1.5)
+  # 색상은 우리가 엄선한 깊고 세련된 딥네이비(#0D3B66) 적용!
+  geom_line(size = 1.5, color = "#0D3B66") +
+  geom_point(size = 3, color = "#0D3B66") +
+  
+  # X축 범위를 0시부터 24시까지 정갈하게 세팅
+  scale_x_continuous(
+    breaks = seq(0, 23, by = 2), 
+    labels = paste0(seq(0, 23, by = 2), "시"),
+    limits = c(0, 23)
+  ) +
+  
+  labs(
+    title = "제주공항 시간대별 일평균 운항 편수 추이",
+    subtitle = "2021년 ~ 2025년 종합 국내선 기준 (6개년 평균)",
+    x = "시간대 (시)",
+    y = "일평균 운항 편수 (대)"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5, margin = margin(b = 5)),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 20)),
+    axis.text = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank()
+  ) 
+```
+
+
+
+
+
+
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+# 1. 📊 [데이터 집계] 월별 총 운항편수와 취소편수를 구해 '취소율(%)' 계산
+df_seasonality <- dff %>%
+  group_by(년, 월) %>%
+  summarise(
+    총_운항편수 = n(),
+    # 상태가 '취소'인 행의 개수만 쏙 골라 세기
+    취소_건수 = sum(상태 == "취소", na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    # 취소율(%) = (취소건수 / 총운항건수) * 100
+    취소율 = (취소_건수 / 총_운항편수) * 100,
+    
+    # 그래프 정렬을 위해 팩터형 세팅
+    년 = factor(년, levels = c( "2021", "2022", "2023", "2024", "2025")),
+    월 = factor(paste0(월, "월"), levels = paste0(1:12, "월"))
+  )
+
+# 2. 📈 [다중 선 그래프 시각화]
+ggplot(df_seasonality, aes(x = 월, y = 취소율, color = 년, group = 년)) +
+  # 연도별 추세선 그리기 (서로 겹쳐서 계절성을 한눈에 비교!)
+  geom_line(size = 1.2) +
+  geom_point(size = 2.5) +
+  
+  # 우리가 정의해둔 4대 천왕 팔레트 쏙 꽂아넣기! (여기선 시원한 blue 또는 purple 추천)
+scale_color_manual(values = my_year_palettes$blue) +  
+  
+  # Y축 단위 뒤에 '%' 글자가 붙도록 깔끔하게 포맷팅
+  scale_y_continuous(labels = function(x) paste0(x, "%")) +
+  
+  labs(
+    title = "제주공항 국내선 연도별/월별 취소율 추이",
+    subtitle = "기상 악화 및 시즌별 계절성(Seasonality) 분석",
+    x = "운항 월",
+    y = "운항편 대비 취소율 (%)",
+    color = "운항 연도"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5, margin = margin(b = 5)),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 20)),
+    axis.text = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.title = element_text(face = "bold"),
+    legend.position = "right"
+  )
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+library(dplyr)
+library(ggplot2)
+
+# 1. 📊 [데이터 집계] R 변수명 규칙에 맞게 숫자를 뒤로 보내서 재집계
+df_monthly_seasonality <- dff %>%
+  group_by(월) %>%
+  summarise(
+    총_운항편수_6년 = n(),
+    총_취소건수_6년 = sum(상태 == "취소", na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    # 6개년 통산 취소율(%) 계산
+    통산_취소율 = (총_취소건수_6년 / 총_운항편수_6년) * 100,
+    
+    # X축에 '월' 글자 예쁘게 붙이고 순서 고정
+    월 = factor(paste0(월, "월"), levels = paste0(1:12, "월"))
+  )
+
+# 2. 📈 [막대그래프 시각화]
+ggplot(df_monthly_seasonality, aes(x = 월, y = 통산_취소율)) +
+  # 정갈한 굵기의 막대그래프 생성 (색상은 세련된 딥네이비)
+  geom_col(width = 0.6, fill = "#0D3B66") +
+  
+  # 막대 머리 위에 실제 취소율 수치 라벨 달아주기 (소수점 둘째자리까지 숫자가 딱!)
+  geom_text(aes(label = paste0(round(통산_취소율, 2), "%")), 
+            vjust = -0.5, size = 4, fontface = "bold", color = "black") +
+  
+  # Y축 단위 뒤에 '%' 글자 포맷팅 및 상단 여유 공간 확보
+  scale_y_continuous(labels = function(x) paste0(x, "%"), 
+                     expand = expansion(mult = c(0, 0.15))) +
+  
+  labs(
+    title = "제주공항 국내선 월별 통산 취소율 추이",
+    subtitle = "2021년 ~ 2025년 종합 데이터 기반 (계절성 종합 패턴)",
+    x = "운항 월",
+    y = "6개년 종합 취소율 (%)"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5, margin = margin(b = 5)),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 20)),
+    axis.text = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.major.x = element_blank(), # 세로 격자선 제거해서 깔끔하게
+    panel.grid.minor = element_blank()
+  )
+```
+
+
+
+
+
+
+## 기상변수별 취소율 계산
+### (eff_weather_severity)
+```{r}
+qnstjr0 %>%
+  group_by(eff_weather_severity) %>%
+  count(상태) %>%
+  mutate(비율 = n / sum(n)) %>%   # 각 위험도별 전체 n 대비 개별 n의 비율 계산
+  filter(상태 == "취소")   %>%       # 그 중 '취소'인 행만 추출
+  arrange(desc(비율))
+```
+
+### (eff_wind_speed)
+```{r}
+qnstjr0 %>%
+  group_by(eff_wind_speed) %>%
+  count(상태) %>%
+  mutate(비율 = n / sum(n)) %>%   # 각 위험도별 전체 n 대비 개별 n의 비율 계산
+  filter(상태 == "취소")   %>%       # 그 중 '취소'인 행만 추출
+  arrange(desc(비율))
+```
+
+
+
+```{r}
+# df.ml의 모든 컬럼별 unique 값 출력
+library(dplyr)
+
+# 💡 변수 이름에 'weather'가 포함된 컬럼만 골라서 unique 값 보기
+qnstjr0 %>% 
+  select(contains("eff")) %>% 
+  lapply(unique)
+```
+
+```{r}
+qnstjr0 %>% 
+  select(contains("temp")) %>% 
+  lapply(unique)
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+# 1. 📊 전체 공통 비율 및 정확한 수평선 위치 계산 (이건 기존과 동일)
+overall_ratio <- qnstjr0 %>%
+  filter(!is.na(상태)) %>% 
+  count(상태) %>%
+  mutate(ratio = n / sum(n))
+
+y_cancel_line <- overall_ratio %>% filter(상태 == "취소") %>% pull(ratio)
+y_delay_line  <- 1 - (overall_ratio %>% filter(상태 == "지연") %>% pull(ratio))
+
+pct_cancel <- round(y_cancel_line * 100, 1)
+pct_delay  <- round((overall_ratio %>% filter(상태 == "지연") %>% pull(ratio)) * 100, 1)
+
+
+# 2. 🦺 기존 그래프에 '수평선 셋트'만 추가해주는 함수
+add_avg_lines <- function(plot_object) {
+  plot_object +
+    # 📌 수평선 추가
+    geom_hline(yintercept = y_delay_line, color = "darkblue", linetype = "dashed", size = 0.8) +
+    geom_hline(yintercept = y_cancel_line, color = "gold", linetype = "dashed", size = 0.8) +
+    
+    # 📌 수평선 라벨 추가
+    annotate("text", x = 6.2, y = y_delay_line, label = paste0("평균 지연율 (", pct_delay, "%)"), 
+             color = "darkblue", fontface = "bold", size = 3.5, vjust = -0.5, hjust = 1) +
+    annotate("text", x = 6.2, y = y_cancel_line, label = paste0("평균 취소율 (", pct_cancel, "%)"), 
+             color = "gold", fontface = "bold", size = 3.5, vjust = -0.5, hjust = 1)
+}
+```
+
+
+
+## 기상변수별 운항 상태 현황 그래프
+### eff_wind_speed
+```{r}
+library(dplyr)
+library(ggplot2)
+
+# 1. 데이터 가공 (범주화 및 전체 상태 카운트)
+plot_data <- qnstjr0 %>%
+  filter( !is.na(eff_wind_speed)) %>%
+  # 풍속을 5단위로 이쁘게 범주화 (0~10, 11~15, 16~20, 21~25, 26이상)
+  mutate(wind_bin = cut(eff_wind_speed, 
+                        breaks = c(0, 10, 15, 20, 25, 30, 35, Inf), 
+                        labels = c("10이하", "11-15", "16-20", "21-25", "26-30","31-35","36이상"),
+                        include.lowest = TRUE)) %>%
+  # ★중요: '취소' 필터를 걸지 않고, 세 가지 상태를 모두 카운트합니다.
+  count(wind_bin, 상태)
+
+# 2. 상태별 맞춤형 색상 팔레트 설정 (보내주신 4대천왕 스타일 참고)
+# 출발(Blue 계열), 지연(Orange/Yellow 계열), 취소(Pink/Red 계열)
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 3. 📊 ggplot으로 막대 그래프 그리기
+a<-ggplot(plot_data, aes(x = wind_bin, y = n, fill = 상태)) +
+  # position = "dodge"를 통해 1개의 x축에 3개의 막대를 나란히 배치
+  geom_col(position = "fill") + #position_dodge(width = 0.75), width = 0.7
+  
+  # 원하는 색상 팔레트 쏙 넣기 (막대 그래프이므로 scale_fill_manual 사용)
+  scale_fill_manual(values = my_status_palette) +  
+  
+  labs(
+    title = "풍속 구간별 항공편 운항 상태 현황",
+    subtitle = "2021년 ~ 2025년 기준 (풍속 단위: knot 또는 m/s)",
+    x = "풍속 구간",
+    y = "항공편 비율",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top" # 범례를 상단으로 올려 시선 집중
+  )
+add_avg_lines(a)
+```
+
+### eff_weather_severity
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales) # Y축을 % 형태로 이쁘게 출력하기 위해 필요합니다.
+
+# 1. 데이터 가공 (필터 없이 전체 상태 카운트)
+plot_data_risk <- qnstjr0 %>%
+  count(eff_weather_severity, 상태)
+
+# 2. 상태별 맞춤형 색상 팔레트 설정 (출발: 초록, 지연: 노랑, 취소: 빨강)
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+b<-ggplot(plot_data_risk, aes(x = factor(eff_weather_severity), y = n, fill = 상태)) +
+  # position = "fill"을 사용하여 모든 막대 높이를 100%로 통일
+  geom_col(position = "fill", width = 0.65) +
+  
+  # 색상 팔레트 적용
+  scale_fill_manual(values = my_status_palette) +  
+  
+  # Y축 스타일을 수치(0.0 ~ 1.0)에서 퍼센트(0% ~ 100%) 형식으로 변경
+  scale_y_continuous(labels = scales::percent) +
+  scale_x_discrete(
+    labels = c(
+      "0" = "이상없음\n(0)",
+      "1" = "박무·연무\n(1)",
+      "2" = "비·이슬비\n(2)",
+      "4" = "강한 비\n(4)",
+      "5" = "눈\n(5)",
+      "6" = "비눈혼합\n(6)",
+      "9" = "뇌우·착빙\n(9)",
+      "10" = "강한 뇌우\n(10)"
+    )
+  ) +
+  labs(
+    title = "기상 위험도별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (위험도별 100% 누적 비율)",
+    x = "기상 위험도 (eff_weather_severity)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top" # 직관적인 확인을 위해 범례를 상단 배치
+  )
+add_avg_lines(b)
+```
+
+### eff_gust
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 데이터 가공 (돌풍 변수 범주화 및 전체 상태 카운트)
+plot_data_gust <- qnstjr0 %>%
+  filter(!is.na(eff_gust)) %>%
+  mutate(gust_bin = cut(eff_gust, 
+                        breaks = c(0, 15, 25, 35, 45, 55, Inf), 
+                        labels = c("15이하\n(안전)", "16-25\n(주의)", "26-35\n(경고)", "36-45\n(위험)", "46-55","56이상"),
+                        include.lowest = TRUE)) %>%
+  count(gust_bin, 상태)
+
+# 2. 상태별 맞춤형 색상 팔레트 설정 (초록, 노랑, 빨강)
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+c<-ggplot(plot_data_gust, aes(x = gust_bin, y = n, fill = 상태)) +
+  # 100% 누적 막대 그래프 설정
+  geom_col(position = "fill", width = 0.65) +
+  
+  # 색상 팔레트 및 Y축 % 변환 적용
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  
+  labs(
+    title = "돌풍(Gust) 세기별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (돌풍 구간별 100% 누적 비율)",
+    x = "돌풍 세기 구간 (eff_gust)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 11, color = "black", face = "bold"), # X축 범주 강조
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(c)
+```
+
+### eff_wind_dir
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 데이터 가공 (풍향 변수 범주화 및 전체 상태 카운트)
+plot_data_dir <- qnstjr0 %>%
+  filter(!is.na(eff_wind_dir)) %>%
+  mutate(dir_bin = cut(eff_wind_dir, 
+                       # 💡 0부터 시작해야 0~90도 사이의 데이터가 유실되지 않습니다.
+                       breaks = c(0, 90, 180, 270, 360), 
+                       # 💡 각 도수 구간에 맞는 정확한 방위 라벨링
+                       labels = c("북동 (0°~90°)", "남동 (91°~180°)", "남서 (181°~270°)", "북서 (271°~360°)"),
+                       include.lowest = TRUE)) %>%
+  count(dir_bin, 상태)
+
+# 2. 상태별 맞춤형 색상 팔레트 설정 (초록, 노랑, 빨강)
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+d<-ggplot(plot_data_dir, aes(x = dir_bin, y = n, fill = 상태)) +
+  # 100% 누적 막대 그래프 설정
+  geom_col(position = "fill", width = 0.65) +
+  
+  # 색상 팔레트 및 Y축 % 변환 적용
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  
+  labs(
+    title = "풍향별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (풍향 구간별 100% 누적 비율)",
+    x = "풍향 구간 (eff_wind_dir)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 11, color = "black", face = "bold"), # X축 범주 강조
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(d)
+```
+
+
+### eff_uwind
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 데이터 가공 (U-wind 범주화 및 전체 상태 카운트)
+plot_data_u_wind <- qnstjr0 %>%
+  filter(!is.na(eff_u_wind)) %>%
+  mutate(u_wind_bin = cut(eff_u_wind, 
+                          # 💡 음수와 양수를 아우르도록 0을 중심으로 breaks 설정
+                          breaks = c(-Inf, -15, -5, 5, 15, Inf), 
+                          # 💡 각 구간의 기상학적 의미를 담은 라벨링
+                          labels = c("강한 동풍 (<-15)", "동풍 (-15~-5)", 
+                                     "바람 약함 (-5~5)", 
+                                     "서풍 (5~15)", "강한 서풍 (>15)"),
+                          include.lowest = TRUE)) %>%
+  count(u_wind_bin, 상태)
+
+# 2. 상태별 맞춤형 색상 팔레트 설정
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+f<-ggplot(plot_data_u_wind, aes(x = u_wind_bin, y = n, fill = 상태)) +
+  # 100% 누적 막대 그래프 설정
+  geom_col(position = "fill", width = 0.65) +
+  
+  # 색상 팔레트 및 Y축 % 변환 적용
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  
+  labs(
+    title = "동서 바람 성분(U-Wind)별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (음수 = 동풍 / 양수 = 서풍)",
+    x = "동서 바람 성분 구간 (eff_u_wind)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 10, color = "black", face = "bold"), # 범주명 강조
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(f)
+```
+### eff_v_wind
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 데이터 가공 (V-wind 범주화 및 전체 상태 카운트)
+plot_data_v_wind <- qnstjr0 %>%
+  filter(!is.na(eff_v_wind)) %>%
+  mutate(v_wind_bin = cut(eff_v_wind, 
+                          # 💡 음수(북풍)와 양수(남풍)를 아우르도록 대칭형 breaks 설정
+                          breaks = c(-Inf, -15, -5, 5, 15, Inf), 
+                          # 💡 남북 방향성에 맞는 직관적인 라벨링
+                          labels = c("강한 북풍 (<-15)", "북풍 (-15~-5)", 
+                                     "바람 약함 (-5~5)", 
+                                     "남풍 (5~15)", "강한 남풍 (>15)"),
+                          include.lowest = TRUE)) %>%
+  count(v_wind_bin, 상태)
+
+# 2. 상태별 맞춤형 색상 팔레트 설정
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+w<-ggplot(plot_data_v_wind, aes(x = v_wind_bin, y = n, fill = 상태)) +
+  # 100% 누적 막대 그래프 설정
+  geom_col(position = "fill", width = 0.65) +
+  
+  # 색상 팔레트 및 Y축 % 변환 적용
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  
+  labs(
+    title = "남북 바람 성분(V-Wind)별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (음수 = 북풍 / 양수 = 남풍)",
+    x = "남북 바람 성분 구간 (eff_v_wind)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 10, color = "black", face = "bold"), # 범주명 강조
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(w)
+```
+
+
+
+### eff_visibillity-m
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 시정 데이터 범주화 및 카운트
+plot_visibility <- qnstjr0 %>%
+  mutate(vis_bin = cut(eff_visibility_m, 
+                       breaks = c(0, 2000, 4000,6000,8000, 9998, Inf), 
+                       labels = c("2000이하\n(저시정 위험)", "2001-4000\n(주의)","4001-6000","6001-8000", "5001-9998\n(보통)", "9999\n(매우 맑음)"),
+                       include.lowest = TRUE)) %>%
+  count(vis_bin, 상태)
+
+# 2. 상태별 색상 팔레트
+my_status_palette <- c("출발" = "#B3E5FC", "지연" = "#F8BBD0", "취소" = "#CE93D8")
+
+# 3. 📊 시정 100% 누적 막대 그래프
+e<-ggplot(plot_visibility, aes(x = vis_bin, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "시정(Visibility) 거리별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (시정 구간별 100% 누적 비율)",
+    x = "시정 거리 구간 (미터, m)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 10, color = "black", face = "bold"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(e)
+```
+
+### eff_ceiling_ft
+```{r}
+# 1. 운고 데이터 범주화 및 카운트
+plot_ceiling <- qnstjr0 %>%
+  mutate(ceil_bin = cut(eff_ceiling_ft, 
+                        breaks = c(0, 2000, 5000, 10000, 99998, Inf), 
+                        labels = c("2000이하\n(위험)", "2001-5000\n(낮은구름)", "5001-10000\n(보통)", "10001이상\n(높음)", "99999\n(맑음)"),
+                        include.lowest = TRUE)) %>%
+  count(ceil_bin, 상태)
+
+# 2. 📊 운고 100% 누적 막대 그래프
+r<-ggplot(plot_ceiling, aes(x = ceil_bin, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "운고(Ceiling) 높이별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (운고 구간별 100% 누적 비율)",
+    x = "구름 높이 구간 (피트, ft)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 10, color = "black", face = "bold"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(r)
+```
+
+                  
+[26] "eff_is_rain"           "eff_is_shower"
+### "eff_is_precip" 
+### "eff_is_snow" 
+```{r}
+# 필요한 패키지 로드
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(patchwork) # 💡 여러 그래프를 병합해 주는 패키지
+
+# 1. 공통 색상 팔레트 및 테마 설정
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 2. 반복 작업을 줄이기 위한 그래프 생성 함수 정의
+create_status_plot <- function(df, x_var, title_text, x_label) {
+  
+  # 데이터 가공 (.data[[x_var]] 형식을 사용하여 문자열 변수 처리)
+  plot_data <- df %>% count(.data[[x_var]], 상태)
+  
+  # ggplot 그리기
+  p <- ggplot(plot_data, aes(x = .data[[x_var]], y = n, fill = 상태)) +
+    geom_col(position = "fill", width = 0.65) +
+    scale_fill_manual(values = my_status_palette) +  
+    scale_y_continuous(labels = scales::percent) +
+    labs(
+      title = title_text,
+      x = x_label,
+      y = "비율 (%)",
+      fill = "운항 상태"
+    ) +
+    theme_minimal(base_family = "NanumGothic") +
+    theme(
+      plot.title = element_text(face = "bold", size = 12, hjust = 0.5), # 개별 타이틀은 조금 작게
+      axis.text.x = element_text(size = 10, color = "black", face = "bold"), 
+      axis.text.y = element_text(size = 9, color = "black"),
+      axis.title = element_text(face = "bold", size = 10),
+      panel.grid.minor = element_blank(),
+      legend.position = "none" # 개별 범례는 일단 숨김 (마지막에 통합)
+    )
+  
+  return(p)
+}
+
+# 3. 함수를 이용해 4개의 그래프 각각 생성
+p1 <- create_status_plot(qnstjr0, "eff_is_rain", "비 (Rain) 유무별", "강우 유무")
+p2 <- create_status_plot(qnstjr0, "eff_is_shower", "소나기 (Shower) 유무별", "소나기 유무")
+p3 <- create_status_plot(qnstjr0, "eff_is_precip", "강수 (Precipitation) 유무별", "강수 유무")
+p4 <- create_status_plot(qnstjr0, "eff_is_snow", "눈 (Snow) 유무별", "강설 유무")
+
+# 4. 📊 patchwork를 이용한 2x2 배치 및 범례 통합
+(p1 + p2) / (p3 + p4) + 
+  plot_layout(guides = 'collect') + # 범례를 하나로 모으기
+  plot_annotation(
+    title = "기상 요인별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 16, hjust = 0.5, family = "NanumGothic"),
+      plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15), family = "NanumGothic")
+    )
+  )
+
+```
+
+### 틈새 분석( 강수에 눈도 포함인 거 아니야?)
+이해했음. 
+```{r}
+qnstjr0 %>%
+  count(eff_is_precip, eff_is_snow) ## 강수에는 일단 snow 다 포함됨. 
+qnstjr0 %>%
+  count(eff_is_precip)
+qnstjr0 %>%
+  count(eff_is_snow)
+qnstjr0 %>%
+  count(eff_is_precip,eff_is_shower)
+qnstjr0 %>%
+  count(eff_is_precip,eff_is_rain)
+qnstjr0 %>%
+  count(eff_is_shower,eff_is_rain)
+```
+
+### temp
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 데이터 가공 (temp_max 결측치 제거 및 범주화)
+plot_data_temp_max <- qnstjr0 %>%
+  filter(!is.na(temp_max)) %>% # 💡 NA 필터링
+  mutate(temp_max_bin = cut(temp_max, 
+                            breaks = c(-Inf, 0, 10, 20, 25, 30, Inf), 
+                            labels = c("영하 (0°C 이하)", "1°C~10°C", "11°C~20°C", 
+                                       "21°C~25°C", "26°C~30°C", "폭염 (31°C 이상)"),
+                            include.lowest = TRUE)) %>%
+  count(temp_max_bin, 상태)
+
+# 2. 상태별 맞춤형 색상 팔레트 설정
+my_status_palette1 <- c("출발" = "#B3E5FC", "지연" = "#29B6F6", "취소" = "#0D1B2A")
+# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+t<-ggplot(plot_data_temp_max, aes(x = temp_max_bin, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.65) +
+  scale_fill_manual(values = my_status_palette1) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "최고 기온(temp_max)별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준",
+    x = "최고 기온 구간",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 10, color = "black", face = "bold", angle = 15, vjust = 0.7), # 글자 겹침 방지 angle 추가
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(t)
+```
+
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 데이터 가공 (temp_min 결측치 제거 및 범주화)
+plot_data_temp_min <- qnstjr0 %>%
+  filter(!is.na(temp_min)) %>% # 💡 NA 필터링
+  mutate(temp_min_bin = cut(temp_min, 
+                            breaks = c(-Inf, 0, 10, 20, 25, 30, Inf), 
+                            labels = c("영하 (0°C 이하)", "1°C~10°C", "11°C~20°C", 
+                                       "21°C~25°C", "26°C~30°C", "폭염 (31°C 이상)"),
+                            include.lowest = TRUE)) %>%
+  count(temp_min_bin, 상태)
+
+my_status_palette1 <- c("출발" = "#B3E5FC", "지연" = "#29B6F6", "취소" = "#0D1B2A")
+
+# 2. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+p1<-ggplot(plot_data_temp_min, aes(x = temp_min_bin, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.65) +
+  scale_fill_manual(values = my_status_palette1) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "최저 기온(temp_min)별 항공편 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준",
+    x = "최저 기온 구간",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 10, color = "black", face = "bold", angle = 15, vjust = 0.7),
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+
+add_avg_lines(p1)
+```
+
+
+
+## 기종 데이터... 
+### 좌석수
+```{r}
+unique(qnstjr0$좌석수_clean)
+```
+
+
+```{r}
+qnstjr0 %>%
+  filter(좌석수_clean >500)
+
+qnstjr0$좌석수_clean <- ifelse(qnstjr0$기종_clean == "B777-300ER", 264, qnstjr0$좌석수_clean)
+qnstjr0 %>%
+  filter(좌석수_clean >500)
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 데이터 가공 (NA 및 0석 제거 후 범주화)
+plot_data_seats <- qnstjr0 %>%
+  filter(!is.na(좌석수_clean) & 좌석수_clean > 0) %>% 
+  mutate(seats_bin = cut(좌석수_clean, 
+                         breaks = c(0, 100, 200, 300, Inf), 
+                         labels = c("소형기 (~100석)", "중소형기 (101~200석)", 
+                                    "중형기 (201~300석)", "대형기 (301석~)"), # 💡 레이블 개수 매칭
+                         include.lowest = TRUE)) %>%
+  count(seats_bin, 상태)
+
+# ----------------------------------------------------
+
+# 2. 상태별 맞춤형 색상 팔레트 설정
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+q1<-ggplot(plot_data_seats, aes(x = seats_bin, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  
+  labs(
+    title = "항공기 규모(좌석 수)별 운항 상태 비율",
+    subtitle = "2021년 ~ 2025년 기준 (점선: 전체 평균 경계선)",
+    x = "항공기 규모 구간 (좌석 수)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    axis.text.x = element_text(size = 10, color = "black", face = "bold", angle = 10, vjust = 0.7), 
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(q1)
+```
+
+
+```{r fig.width=8, fig.height=12}
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(patchwork) # 💡 한 화면 배치를 위한 패키지
+
+# 1. 상태별 맞춤형 색상 팔레트 설정
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 2. 그룹 데이터 생성 및 가공
+# 💡 그룹 1: 대형 항공사(FSC) 및 하이브리드, 소형항공사 포함
+group1_airlines <- c("대한항공", "아시아나항공")
+
+plot_data_g1 <- qnstjr0 %>%
+  filter(항공사 %in% group1_airlines) %>%
+  count(항공사, 상태)
+
+# 💡 그룹 2: 주요 저비용 항공사(LCC)
+group2_airlines <- c("제주항공", "티웨이항공", "진에어", "에어부산", "에어서울", "이스타항공", "에어로케이항공", "플라이강원", "에어프레미아", "하이에어", "파라타항공")
+
+plot_data_g2 <- qnstjr0 %>%
+  filter(항공사 %in% group2_airlines) %>%
+  count(항공사, 상태)
+
+
+# 3. 📊 첫 번째 그래프: FSC 및 기타 그룹 (위쪽에 배치)
+p1 <- ggplot(plot_data_g1, aes(x = 항공사, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "대형 항공사(FSC) 운항 상태", x = "", y = "비율 (%)") +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "navy"),
+    axis.text.x = element_text(size = 11, color = "black", face = "bold"),
+    axis.text.y = element_text(size = 10, color = "black"),
+    panel.grid.minor = element_blank(),
+    legend.position = "none" # 범례 숨김 (통합 예정)
+  )
+
+# 4. 📊 두 번째 그래프: LCC 그룹 (아래쪽에 배치)
+p2 <- ggplot(plot_data_g2, aes(x = 항공사, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "저비용 항공사(LCC) 운항 상태", x = "항공사", y = "비율 (%)") +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, color = "darkgreen"),
+    axis.text.x = element_text(size = 11, color = "black", face = "bold", angle = 15, vjust = 0.7), # LCC는 많아서 살짝 기울임
+    axis.text.y = element_text(size = 10, color = "black"),
+    panel.grid.minor = element_blank(),
+    legend.position = "none"
+  )
+
+
+# 5. 📦 patchwork를 이용해 위/아래로 병합 및 범례 통합
+p1 / p2 + 
+  plot_layout(guides = 'collect') + # 범례 하나로 통일
+  plot_annotation(
+    title = "항공사별 운항 상태 비율 비교",
+    subtitle = "2021년 ~ 2025년 기준 (100% 누적 막대 그래프)",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 16, hjust = 0.5, family = "NanumGothic"),
+      plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15), family = "NanumGothic")
+    )
+  )
+```
+```{r fig.width=13, fig.height=8}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+# 1. 내가 원하는 항공사 정렬 순서 정의
+# 💡 대한항공, 아시아나항공을 맨 앞으로 두고 나머지를 배치합니다.
+ordered_airlines <- c(
+  "대한항공", "아시아나항공", 
+  "제주항공", "티웨이항공", "진에어", "에어부산", "에어서울", 
+  "이스타항공", "에어로케이항공", "에어프레미아", 
+  "하이에어", "플라이강원", "파라타항공"
+)
+
+
+
+
+# 2. 데이터 가공 및 Factor 순서 지정
+plot_data_all <- qnstjr0 %>%
+  filter(항공사 %in% ordered_airlines) %>%
+  # 💡 항공사 열을 위에서 정한 순서(levels)대로 강제 고정합니다.
+  mutate(항공사 = factor(항공사, levels = ordered_airlines)) %>%
+  count(항공사, 상태)
+
+overall_ratios <- plot_data_all %>% 
+  count(상태) %>% 
+  mutate(ratio = n / sum(n))
+
+
+# 3. 상태별 맞춤형 색상 팔레트 설정
+my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 4. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+v<-ggplot(plot_data_all, aes(x = 항공사, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.65) +
+  scale_fill_manual(values = my_status_palette) +  
+  scale_y_continuous(labels = scales::percent) +
+  
+  # 💡 [핵심] 얇은 취소 비율을 잘 보이게 하기 위해 Y축 상단(75% ~ 100%)만 확대!
+  # 만약 전체(0~100%)를 다 보고 싶으시다면 아래 coord_cartesian 줄을 지우거나 주석처리 하시면 됩니다.
+#  coord_cartesian(ylim = c(0.75, 1.0)) + 
+  
+  labs(
+    title = "전체 항공사별 운항 상태 비율 비교",
+    subtitle = "2021년 ~ 2025년 기준 (상위 75%~100% 구간 확대)",
+    x = "항공사 (FSC 우선 정렬)",
+    y = "차지하는 비율 (%)",
+    fill = "운항 상태"
+  ) +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 15)),
+    # 💡 13개나 되므로 글자가 겹치지 않도록 30도 회전하고 오른쪽 정렬(hjust=1)
+    axis.text.x = element_text(size = 11, color = "black", face = "bold", angle = 30,  hjust = 1), 
+    axis.text.y = element_text(size = 11, color = "black"),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+add_avg_lines(v)
+```
+
+### 기종
+```{r fig.height=12, fig.width=15}
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(patchwork)
+
+# 1. 데이터 가공 (결측치 제거 및 3대 제조사 분류)
+plot_data_manufacturer <- qnstjr0 %>%
+  filter(!is.na(기종_clean)) %>% 
+  mutate(
+    제조사 = case_when(
+      grepl("^A", 기종_clean) ~ "에어버스 (Airbus)",
+      grepl("^B", 기종_clean) ~ "보잉 (Boeing)",
+      grepl("^ATR", 기종_clean) ~ "ATR (프랑스/이탈리아)", # 💡 ATR 기종 명시적 분류
+      TRUE ~ "기타오타" 
+    )
+  ) %>%
+  filter(제조사 != "기타오타") # 진짜 오타 데이터만 제거
+
+# 공통 색상 설정
+status_colors <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# 2. 에어버스 그래프 (1단)
+airbus_data <- plot_data_manufacturer %>% filter(제조사 == "에어버스 (Airbus)") %>% count(기종_clean, 상태)
+p_airbus <- ggplot(airbus_data, aes(x = 기종_clean, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  scale_fill_manual(values = status_colors) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "에어버스 (Airbus) 기종별 운항 상태", x = "", y = "비율 (%)") +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, color = "darkblue"),
+    axis.text.x = element_text(size = 9, color = "black", face = "bold", angle = 20, hjust = 1),
+    panel.grid.minor = element_blank(), legend.position = "none"
+  )
+
+# 3. 🇺🇸 보잉 그래프 (2단)
+boeing_data <- plot_data_manufacturer %>% filter(제조사 == "보잉 (Boeing)") %>% count(기종_clean, 상태)
+p_boeing <- ggplot(boeing_data, aes(x = 기종_clean, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  scale_fill_manual(values = status_colors) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "🇺🇸 보잉 (Boeing) 기종별 운항 상태", x = "", y = "비율 (%)") +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, color = "darkred"),
+    axis.text.x = element_text(size = 9, color = "black", face = "bold", angle = 20, hjust = 1),
+    panel.grid.minor = element_blank(), legend.position = "none"
+  )
+
+
+# 5. 📦 patchwork로 3단(행) 병합 및 범례 통합
+# 💡 ATR까지 추가되었으므로 세로 길이를 더 늘려야 시원하게 보입니다!
+p_airbus / p_boeing + 
+  plot_layout(guides = 'collect') + 
+  plot_annotation(
+    title = "주요 제조사(Airbus / Boeing) 기종별 운항 상태 비교",
+    subtitle = "2021년 ~ 2025년 기준",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 15, hjust = 0.5, family = "NanumGothic"),
+      plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 10), family = "NanumGothic")
+    )
+  )
+```
+
+```{r}
+A380 <- qnstjr0 %>%
+  filter(기종_clean == "A380")
+
+```
+
+```{r}
+B7379B5 <-  qnstjr0 %>%
+  filter(기종_clean == "B737-9B5")
+```
+
+
+
+```{r fig.height=8, fig.width=10}
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(patchwork)
+
+# 1. 데이터 가공 (결측치 제거 및 제조사 분류)
+plot_data_manufacturer <- qnstjr0 %>%
+  filter(!is.na(기종_clean) & 기종_clean != "B737-9B5") %>% 
+  mutate(
+    제조사 = case_when(
+      grepl("^A", 기종_clean) ~ "에어버스 (Airbus)",
+      grepl("^B", 기종_clean) ~ "보잉 (Boeing)",
+      grepl("^ATR", 기종_clean) ~ "ATR (프랑스/이탈리아)",
+      TRUE ~ "기타오타" 
+    )
+    # 💡 [중요] 막대가 쌓이는 순서를 취소 -> 출발 -> 지연 순으로 강제 고정합니다.
+  ) %>%
+  filter(제조사 != "기타오타")
+
+# 공통 색상 설정
+status_colors <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
+
+# ----------------------------------------------------
+# 💡 [수정] 취소 -> 출발 -> 지연 순서에 맞춘 수평선 위치 계산
+# ----------------------------------------------------
+overall_ratios <- plot_data_manufacturer %>% 
+  count(상태) %>% 
+  mutate(ratio = n / sum(n))
+
+# 누적 비율 계산
+base_line_1 <- overall_ratios %>% filter(상태 == "취소") %>% pull(ratio) # 취소(빨강)-출발(초록) 경계선
+base_line_2 <- base_line_1 + (overall_ratios %>% filter(상태 == "출발") %>% pull(ratio)) # 출발(초록)-지연(노랑) 경계선
+# ----------------------------------------------------
+
+
+# 2. 에어버스 그래프 (1단)
+airbus_data <- plot_data_manufacturer %>% 
+  filter(제조사 == "에어버스 (Airbus)") %>% 
+  count(기종_clean, 상태)
+
+p_airbus <- ggplot(airbus_data, aes(x = 기종_clean, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  
+  # 💡 수정된 순서에 맞춘 수평선 투입
+  geom_hline(yintercept = base_line_1, color = "darkred", linetype = "dashed", size = 0.3) +
+  geom_hline(yintercept = base_line_2, color = "darkgreen", linetype = "dashed", size = 0.3) +
+  
+  scale_fill_manual(values = status_colors) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "에어버스 (Airbus) 기종별 운항 상태", x = "", y = "비율 (%)") +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, color = "darkblue"),
+    axis.text.x = element_text(size = 9, color = "black", face = "bold", angle = 20, hjust = 1),
+    panel.grid.minor = element_blank(), legend.position = "none"
+  )
+
+
+# 3. 보잉 그래프 (2단) - 💡 확실하게 출력되도록 정비 완료!
+boeing_data <- plot_data_manufacturer %>% 
+  filter(제조사 == "보잉 (Boeing)") %>% 
+  count(기종_clean, 상태)
+
+p_boeing <- ggplot(boeing_data, aes(x = 기종_clean, y = n, fill = 상태)) +
+  geom_col(position = "fill", width = 0.6) +
+  
+  # 💡 수정된 순서에 맞춘 수평선 투입
+  geom_hline(yintercept = base_line_1, color = "darkred", linetype = "dashed", size = 0.3) +
+  geom_hline(yintercept = base_line_2, color = "darkgreen", linetype = "dashed", size = 0.3) +
+  
+  scale_fill_manual(values = status_colors) +  
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "보잉 (Boeing) 기종별 운항 상태", x = "항공기 기종", y = "비율 (%)") +
+  theme_minimal(base_family = "NanumGothic") +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, color = "darkred"),
+    axis.text.x = element_text(size = 9, color = "black", face = "bold", angle = 20, hjust = 1),
+    panel.grid.minor = element_blank(), legend.position = "none"
+  )
+
+
+# 5. 📦 patchwork로 병합 및 범례 통합
+p_airbus / p_boeing +  
+  plot_layout(guides = 'collect') + 
+  plot_annotation(
+    title = "주요 제조사(Airbus / Boeing) 기종별 운항 상태 비교",
+    subtitle = "2021년 ~ 2025년 기준 (아래 점선: 평균 취소 경계 / 위 점선: 평균 출발 경계)",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 15, hjust = 0.5, family = "NanumGothic"),
+      plot.subtitle = element_text(size = 11, color = "grey40", hjust = 0.5, margin = margin(b = 10), family = "NanumGothic")
+    )
+  )
+```
+
+```{r}
+
+```
+
