@@ -15,6 +15,7 @@ airport_data/
 ├── data/                      # (.gitignore) 용량이 커서 업로드하지 않음
 │   ├── raw/
 │   │   ├── airport0.csv           # 항공정보포털 운항 이력 (1차 정제)
+│   │   ├── dffinal2025.csv        # 운항 이력 + 기종·좌석수 (02_*.Rmd 입력)
 │   │   ├── crawling/              # 편명별 기종·좌석수 크롤링 결과
 │   │   └── taf/taf_features_extract.csv   # 파싱된 TAF 예보 변수 (약 26만 행)
 │   └── processed/
@@ -26,7 +27,7 @@ airport_data/
 │   ├── 01_crawling/           # Python·Selenium 기종/좌석수 크롤링, 운항 중단 확인 (결과는 data/raw/crawling/에 저장)
 │   ├── 02_preprocessing_R/    # R 전처리·예보 매칭·EDA
 │   │   ├── 01_운항데이터_정제.Rmd
-│   │   ├── 02_결측보정_예보매칭_강수실험.Rmd
+│   │   ├── 02_결측보정_예보매칭.Rmd       # 결측 보정 → 예보 매칭 → 리드타임별 데이터셋 생성
 │   │   └── 03_EDA.Rmd
 │   ├── 03_modeling/
 │   │   ├── 데마프로젝트2021-2025.ipynb   # 메인: 8개 모델 × 4 리드타임, threshold 최적화, 튜닝, 변수 중요도
@@ -75,4 +76,5 @@ airport_data/
 ## 재현 시 참고
 - 패키지: Python (pandas, scikit-learn, imbalanced-learn, xgboost, lightgbm, catboost, selenium, undetected-chromedriver), R (dplyr, lubridate, ggplot2, ggchicklet, patchwork)
 - 기존 노트북과 Rmd는 원래 모든 파일이 한 폴더에 있던 상태에서 작성되었습니다. 다시 실행하려면 `read_csv("ml18all.f.csv")`를 `"../../data/processed/ml18all.f.csv"`처럼 경로를 바꿔 주세요. `04_SMOTE_변수선택.ipynb`는 새 구조 기준으로 작성되어 있습니다.
-- 다음 원본은 보관되어 있지 않습니다: 항공정보포털 원본(`airport2022.csv`, `airport2325.csv`), 중간 산출물(`dffinal2025.csv`, `df2021_2025.csv`, `flightf.csv`), 기상청 강수 예보 원본, TAF 파싱 코드
+- `02_결측보정_예보매칭.Rmd`는 작업 기록을 정리한 버전으로, 다시 실행하면 기존 모델링 입력(`ml*all.f.csv`)과 같은 결과가 나오는 것을 확인했습니다. 강수량 파생변수 실험과 추가 탐색은 `archive/02_결측보정_예보매칭_강수실험_작업기록.Rmd`에 있습니다.
+- 다음 원본은 보관되어 있지 않습니다: 항공정보포털 원본(`airport2022.csv`, `airport2325.csv`), 중간 산출물(`flightf.csv`), 기상청 강수 예보 원본, TAF 파싱 코드

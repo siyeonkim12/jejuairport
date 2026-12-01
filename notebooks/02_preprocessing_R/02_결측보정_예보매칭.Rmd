@@ -1,0 +1,172 @@
+---
+title: "02. 결측 보정과 예보–항공편 매칭"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+운항 이력에 기종·좌석수 결측을 채우고, 공항 기상예보(TAF)를 항공편에 매칭해 **리드타임별 모델링 데이터셋 4개**를 만듭니다.
+
+| 구분 | 파일 |
+|---|---|
+| 입력 | `data/raw/dffinal2025.csv` (운항 이력 + 크롤링한 기종·좌석수), `data/raw/taf/taf_features_extract.csv` (파싱된 TAF 예보 변수) |
+| 출력 | `data/processed/ml{0,6,12,18}all.csv` (지연시간 포함), `data/processed/ml{0,6,12,18}all.f.csv` (모델링 입력) |
+
+> 이 정리본을 다시 실행해 만든 4개 데이터셋은 기존 모델링 입력 파일과 행·열·값이 모두 같습니다(부동소수점 표기 차이 제외).
+>
+> 원래 작업 과정(탐색용 코드, 강수량 파생변수 실험, 추가 EDA 포함)은 `notebooks/archive/02_결측보정_예보매칭_강수실험_작업기록.Rmd`에 그대로 남겨 두었습니다.
+
+```{r}
+library(dplyr)
+library(lubridate)
+library(stringr)
+
+data_dir <- file.path("..", "..", "data")
+```
+
+## 1. 데이터 불러오기
+
+2021–2025년 여객편만 사용합니다. 운항 중단으로 데이터가 불안정한 춘추항공은 제외합니다.
+
+```{r}
+flights <- read.csv(file.path(data_dir, "raw", "dffinal2025.csv")) %>%
+  filter(년 > 2020, 구분 == "여객", 항공사 != "춘추항공")
+```
+
+## 2. 기종 결측 보정
+
+크롤링으로 기종을 찾지 못한 편명은 항공사 운항 기종과 직접 검색 결과를 바탕으로 채웁니다.
+
+```{r}
+flights <- flights %>%
+  mutate(
+    기종_clean = case_when(
+      str_detect(편명, "^4H") ~ "ATR 72-500",
+      편명 %in% c("4V501", "4V502", "4V504", "4V505", "4V506", "4V507", "4V508",
+                  "7C718", "7C588", "7C666", "7C766", "7C874", "7C876",
+                  "TW9810", "LJ582A", "7C574", "LJ304", "LJ314", "LJ558", "LJ560", "LJ306",
+                  "LJ316", "LJ948", "LJ642", "LJ492", "LJ489", "LJ950", "LJ906", "TW744", "TW746") ~ "B737-800",
+      편명 %in% c("RF6041", "RF6061", "RF6141") ~ "A320-200",
+      편명 %in% c("BX8090") ~ "A321",
+      편명 %in% c("LJ524") ~ "B737-900",
+      startsWith(편명, "YP") ~ "B787-9",
+      startsWith(편명, "RS") ~ "A321-200",
+      TRUE ~ 기종_clean
+    )
+  )
+```
+
+## 3. 좌석수 결측 보정
+
+같은 기종이라도 항공사마다 좌석 배치가 달라서, 항공사 × 기종 규칙으로 채웁니다.
+
+```{r}
+flights <- flights %>%
+  mutate(
+    좌석수_clean = case_when(
+      !is.na(좌석수_clean) ~ 좌석수_clean,
+      항공사 == "아시아나항공" & 기종_clean == "B737-800" ~ 146,
+      !(항공사 %in% c("아시아나항공", "대한항공")) & 기종_clean == "B737-800" ~ 189,
+      항공사 == "아시아나항공" & 기종_clean == "B767-300" ~ 250,
+      항공사 == "아시아나항공" & 기종_clean %in% c("B737", "B737-400") ~ 160,
+      항공사 == "에어부산" & 기종_clean == "A321" ~ 220,
+      항공사 == "에어서울" ~ 195,
+      항공사 == "에어로케이항공" ~ 180,
+      항공사 == "에어프레미아" ~ 309,
+      항공사 == "하이에어" ~ 50,
+      TRUE ~ 좌석수_clean
+    ),
+    기종_clean = if_else(기종_clean %in% c("N/A", ""), NA_character_, 기종_clean)
+  )
+
+colSums(is.na(flights[, c("기종_clean", "좌석수_clean")]))
+```
+
+## 4. 예보–항공편 매칭
+
+각 항공편에 **출발 전에 발표된** 예보만 붙입니다.
+
+- 예보 대상시각(`target_time`)과 항공편 계획시각을 모두 정각 단위로 내려 매칭 키(`match_hour`)를 만듭니다.
+- 리드타임 = 계획 출발시각 − 예보 발표시각. **리드타임이 0 이상인 예보만** 쓰므로 출발 후에 나온 예보는 들어가지 않습니다(정보 누수 방지).
+- 리드타임 구간 안에 예보가 여러 개 걸리면 가장 최신 예보 1건만 남깁니다.
+
+```{r}
+taf <- read.csv(file.path(data_dir, "raw", "taf", "taf_features_extract.csv")) %>%
+  mutate(
+    issue_time  = ymd_hms(issue_time),
+    target_time = ymd_hms(target_time),
+    match_hour  = floor_date(target_time, "hour")
+  )
+
+match_forecast <- function(flights, taf, lead_min, lead_max) {
+  flights %>%
+    mutate(
+      계획일시   = ymd_hms(계획일시),
+      match_hour = floor_date(계획일시, "hour")
+    ) %>%
+    left_join(taf, by = "match_hour", relationship = "many-to-many") %>%  # 한 시각에 여러 예보가 걸림
+    mutate(실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))) %>%
+    filter(실제_리드타임 >= lead_min & 실제_리드타임 <= lead_max) %>%
+    group_by(편명, 계획일시) %>%
+    arrange(실제_리드타임) %>%
+    slice(1) %>%
+    ungroup() %>%
+    arrange(계획일시, 편명)
+}
+```
+
+## 5. 반응변수 정의와 마무리 정제
+
+- **반응변수(상태)**: 출발시간이 없으면 취소, 지연시간이 31분 이상이면 지연, 그 외는 출발.
+  기준(30분 초과 = 지연)은 출발·지연 그룹의 지연시간 분위수 분석으로 정했습니다(`01_운항데이터_정제.Rmd`).
+- 기종 표기를 통일하고, 오기입된 좌석수(785석)는 결측으로 바꿉니다.
+- 모델 입력에 쓰지 않는 식별·시각 변수는 제거합니다.
+
+```{r}
+finalize <- function(df) {
+  df %>%
+    mutate(
+      match_hour_clean = hour(match_hour),
+      기종_clean = case_when(
+        기종_clean == "B737-9B5" ~ "B737-800",
+        TRUE ~ str_trim(기종_clean)
+      ),
+      좌석수_clean = case_when(
+        좌석수_clean == 785 ~ NA_integer_,
+        기종_clean == "A380" ~ 495,
+        기종_clean == "B777-300ER" ~ 264,
+        TRUE ~ 좌석수_clean
+      ),
+      상태 = case_when(
+        is.na(지연시간_분) ~ "취소",
+        지연시간_분 >= 31  ~ "지연",
+        지연시간_분 < 31   ~ "출발",
+        TRUE ~ 상태
+      )
+    ) %>%
+    select(-c(출발.도착, 공항명, 구분, 지연원인, 출발시간, 출발일시, 예상시간,
+              날짜, 계획일시, match_hour, 편명, issue_time, target_time, lead_time_hours))
+}
+```
+
+## 6. 리드타임별 데이터셋 생성
+
+예보 리드타임 4구간(0–6h, 6–12h, 12–18h, 18–24h)마다 데이터셋을 만듭니다.
+`ml*all.csv`는 분석용으로 지연시간을 남긴 버전이고, `ml*all.f.csv`는 반응변수를 직접 드러내는 지연시간을 뺀 **모델링 입력**입니다.
+
+```{r}
+lead_windows <- list("0" = c(0, 6), "6" = c(6, 12), "12" = c(12, 18), "18" = c(18, 24))
+
+for (name in names(lead_windows)) {
+  window <- lead_windows[[name]]
+  ml <- match_forecast(flights, taf, window[1], window[2]) %>% finalize()
+
+  write.csv(ml, file.path(data_dir, "processed", paste0("ml", name, "all.csv")), row.names = FALSE)
+  write.csv(select(ml, -지연시간_분),
+            file.path(data_dir, "processed", paste0("ml", name, "all.f.csv")), row.names = FALSE)
+
+  cat(sprintf("리드타임 %2s–%2sh: %s편\n", window[1], window[2], format(nrow(ml), big.mark = ",")))
+}
+```
