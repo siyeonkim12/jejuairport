@@ -62,7 +62,7 @@ df_final <- df_final %>%
     좌석수_clean = case_when(
       !is.na(좌석수_clean) ~ 좌석수_clean,
       
-      # 1. ✈️ [B737-800 기종 규칙]
+      # 1. [B737-800 기종 규칙]
       # 조건 1-1: 아시아나항공(OZ)이면서 B737-800이면 146석
       항공사 == "아시아나항공" & 기종_clean == "B737-800" ~ 146,
       !(항공사 %in% c("아시아나항공", "대한항공")) & 기종_clean == "B737-800" ~ 189,
@@ -138,30 +138,30 @@ colnames(weather2025)
 ```{r}
 
 ## 0~6시간 
-# 1. 🌤️ [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
+# 1. [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
 df_weather2025_clean <- weather2025 %>%
   mutate(
     issue_time  = ymd_hms(issue_time),
     target_time = ymd_hms(target_time),
     
-    # 🌟 [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
+    # [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
     match_hour  = floor_date(target_time, "hour")
   ) #%>%
  # filter(!is.na(issue_time) & !is.na(target_time))
 
 
-# 2. ✈️ [항공 데이터 가공 및 조인]
+# 2. [항공 데이터 가공 및 조인]
 df.ml0all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -178,7 +178,7 @@ df.ml0all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(df.ml0all)))
 
 #df.ml0all <- df.ml0all %>%
@@ -198,30 +198,30 @@ df.ml0all %>%
 ```{r}
 
 ## 6~12시간 
-# 1. 🌤️ [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
+# 1. [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
 df_weather2025_clean <- weather2025 %>%
   mutate(
     issue_time  = ymd_hms(issue_time),
     target_time = ymd_hms(target_time),
     
-    # 🌟 [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
+    # [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
     match_hour  = floor_date(target_time, "hour")
   ) #%>%
  # filter(!is.na(issue_time) & !is.na(target_time))
 
 
-# 2. ✈️ [항공 데이터 가공 및 조인]
+# 2. [항공 데이터 가공 및 조인]
 df.ml6all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -238,7 +238,7 @@ df.ml6all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(df.ml6all)))
 
 df.ml6all <- df.ml6all %>%
@@ -252,30 +252,30 @@ write.csv(df.ml6all,"df.ml6all.csv",row.names = FALSE)
 
 ### 12~18
 ```{r}
-# 1. 🌤️ [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
+# 1. [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
 df_weather2025_clean <- weather2025 %>%
   mutate(
     issue_time  = ymd_hms(issue_time),
     target_time = ymd_hms(target_time),
     
-    # 🌟 [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
+    # [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
     match_hour  = floor_date(target_time, "hour")
   ) #%>%
  # filter(!is.na(issue_time) & !is.na(target_time))
 
 
-# 2. ✈️ [항공 데이터 가공 및 조인]
+# 2. [항공 데이터 가공 및 조인]
 df.ml12all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -292,7 +292,7 @@ df.ml12all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(df.ml12all)))
 
 df.ml12all <- df.ml12all %>%
@@ -307,30 +307,30 @@ write.csv(df.ml12all,"df.ml12all.csv",row.names = FALSE)
 ### 18-24
 ```{r}
 
-# 1. 🌤️ [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
+# 1. [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
 df_weather2025_clean <- weather2025 %>%
   mutate(
     issue_time  = ymd_hms(issue_time),
     target_time = ymd_hms(target_time),
     
-    # 🌟 [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
+    # [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
     match_hour  = floor_date(target_time, "hour")
   ) #%>%
  # filter(!is.na(issue_time) & !is.na(target_time))
 
 
-# 2. ✈️ [항공 데이터 가공 및 조인]
+# 2. [항공 데이터 가공 및 조인]
 df.ml18all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -347,7 +347,7 @@ df.ml18all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(df.ml18all)))
 
 df.ml18all <- df.ml18all %>%
@@ -384,14 +384,14 @@ df_weather2025_clean <- weather2025 %>%
 ml0all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -408,7 +408,7 @@ ml0all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(ml0all)))
 
 ml0all <- ml0all %>%
@@ -445,14 +445,14 @@ write.csv(ml0all,"ml0all.csv",row.names = FALSE)
 ml6all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -469,7 +469,7 @@ ml6all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(ml6all)))
 
 ml6all <- ml6all %>%
@@ -509,18 +509,18 @@ write.csv(ml6all,"ml6all.csv",row.names = FALSE)
 
 
 
-# 2. ✈️ [항공 데이터 가공 및 조인]
+# 2. [항공 데이터 가공 및 조인]
 ml12all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -537,7 +537,7 @@ ml12all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(ml12all)))
 
 ml12all <- ml12all %>%
@@ -575,30 +575,30 @@ write.csv(ml12all,"ml12all.csv",row.names = FALSE)
 ```
 
 ```{r}
-# 1. 🌤️ [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
+# 1. [기상 데이터 가공] 분 단위를 버리고 '정각' 매칭 컬럼 생성
 df_weather2025_clean <- weather2025 %>%
   mutate(
     issue_time  = ymd_hms(issue_time),
     target_time = ymd_hms(target_time),
     
-    # 🌟 [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
+    # [핵심] 10:42분 예보를 -> 10:00 정각으로 강제 통일하는 매칭 키 생성!
     match_hour  = floor_date(target_time, "hour")
   ) #%>%
  # filter(!is.na(issue_time) & !is.na(target_time))
 
 
-# 2. ✈️ [항공 데이터 가공 및 조인]
+# 2. [항공 데이터 가공 및 조인]
 ml18all <- df_final1 %>%
   mutate(
     계획일시 = ymd_hms(계획일시),
-    # 🌟 [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
+    # [핵심] 비행기 시간 06:35분 역시 -> 06:00 정각으로 통일하는 매칭 키 생성!
     match_hour = floor_date(계획일시, "hour")
   ) %>%
   
-  # 🌟 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
+  # 이제 exact 계획일시 대신, '정각(match_hour)' 컬럼을 기준으로 left_join 합니다!
   left_join(df_weather2025_clean, by = "match_hour") %>%
   
-  # 💡 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
+  # 리드타임 계산은 조인된 이후에 '실제 비행기 계획일시'와 '실제 예보 발행시간'의 
   # 시차를 구하는 것이므로, 분 단위까지 꼼꼼하고 정확하게 계산됩니다!
   mutate(
     실제_리드타임 = as.numeric(difftime(계획일시, issue_time, units = "hours"))
@@ -615,7 +615,7 @@ ml18all <- df_final1 %>%
   ungroup() %>%
   arrange(계획일시, 편명)
 
-# 3. 📊 최종 행 개수 확인하기
+# 3. 최종 행 개수 확인하기
 print(paste("최종 머신러닝 데이터셋 행 개수:", nrow(ml18all)))
 
 ml18all <- ml18all %>%
@@ -692,13 +692,13 @@ weather2025 %>%
 ```{r}
 
 my_year_palettes <- list(
-  # 🌊 시원한 블루 그라데이션 (기존 조합)
+  # 시원한 블루 그라데이션 (기존 조합)
   blue = c(
     "2020" = "#B3E5FC", "2021" = "#81D4FA", "2022" = "#29B6F6",
     "2023" = "#0288D1", "2024" = "#01579B", "2025" = "#0D1B2A"
   ),
   
-  # 🌿 싱그러운 그린 그라데이션 (파스텔 시작 ➡️ 딥그린 종착)
+  # 싱그러운 그린 그라데이션 (파스텔 시작 → 딥그린 종착)
   green = c(
     "2020" = "#C8E6C9",   # 연한 파스텔 새싹 초록
     "2021" = "#A5D6A7",   # 싱그러운 잔디 연두
@@ -708,7 +708,7 @@ my_year_palettes <- list(
     "2025" = "#004D40"    # 아주 깊은 청록색 (종착점)
   ),
   
-  # 🔮 신비로운 퍼플 그라데이션 (라벤더 ➡️ 딥 바이올렛)
+  # 신비로운 퍼플 그라데이션 (라벤더 → 딥 바이올렛)
   purple = c(
     "2020" = "#E1BEE7",   # 은은하고 부드러운 라벤더 핑크
     "2021" = "#CE93D8",   # 화사한 파스텔 보라
@@ -718,7 +718,7 @@ my_year_palettes <- list(
     "2025" = "#4A148C"    # 깊고 묵직한 다크 퍼플
   ),
   
-  # 🌸 상큼한 핑크 그라데이션 (벚꽃 ➡️ 활기찬 마젠타)
+  # 상큼한 핑크 그라데이션 (벚꽃 → 활기찬 마젠타)
   pink = c(
     "2020" = "#F8BBD0",   # 수줍은 봄날의 벚꽃 핑크
     "2021" = "#F48FB1",   # 사랑스러운 딸기우유 핑크
@@ -793,7 +793,7 @@ ggplot(plot_data,
            y = 월별_총취소건수,
            fill = is_max)) +
 
-  # 👇 여기만 바뀜!
+  # 여기만 바뀜!
   geom_chicklet(
     width = 0.7,
     radius = grid::unit(6, "pt"),  # 둥근 정도
@@ -848,7 +848,7 @@ library(scales)
 
 # 1. 연도별, 월별 '순수 월간 총 취소 건수' 계산
 plot_cancel_monthly <- cancel.d %>%
-  # 🌟 핵심: 연도와 월을 기준으로 그룹을 묶어줍니다.
+  # 핵심: 연도와 월을 기준으로 그룹을 묶어줍니다.
   group_by(연, 월) %>% 
   # 각 월에 해당하는 일별 취소 건수(n)를 다 더해줍니다 (그 월만의 총합 누적!)
   summarise(월별_총취소건수 = sum(n, na.rm = TRUE)) %>% 
@@ -867,7 +867,7 @@ ggplot(plot_cancel_monthly, aes(x = 월_fact, y = 월별_총취소건수, fill =
                 radius = grid::unit(1.5, "mm"), 
                 width = 0.7) +
   
-  # 🎨 그린(Green) 톤온톤 배색
+  # 그린(Green) 톤온톤 배색
   scale_fill_manual(values = c("2020" = "#C8E6C9",   # 가장 은은하고 밝은 우윳빛 연두 (시작점)
   "2021" = "#A5D6A7",   # 연한 파스텔 새싹 초록
   "2022" = "#81C784",   # 싱그러운 허브 초록
@@ -905,7 +905,7 @@ library(scales)
 plot_cancel <- cancel.d %>%
   # 월 순서대로 누적하기 위해 연도와 월 순으로 정렬
   arrange(연, 월) %>% 
-  # 🌟 핵심: 연도별로 그룹을 묶어서 해당 연도 안에서만 누적되게 함
+  # 핵심: 연도별로 그룹을 묶어서 해당 연도 안에서만 누적되게 함
   group_by(연) %>% 
   mutate(
     누적취소건수 = cumsum(n)
@@ -920,7 +920,7 @@ plot_cancel <- cancel.d %>%
 # 2. 3개년 비교 막대그래프 그리기
 ggplot(plot_cancel, aes(x = 월_fact, y = 누적취소건수, fill = 연_fact)) +
   
-  # 🌟 position = "dodge"를 주면 막대 3개가 겹치지 않고 나란히 배치됨!
+  # position = "dodge"를 주면 막대 3개가 겹치지 않고 나란히 배치됨!
   geom_chicklet(position = position_dodge(width = 0.8), 
                 radius = grid::unit(1, "mm"), # 나란히 있을 땐 둥글기를 살짝 줄이는 게 예쁨
                 width = 0.7) +
@@ -964,7 +964,7 @@ df_final %>%
 library(dplyr)
 library(ggplot2)
 
-# 1. 📊 [데이터 집계] 년도별, 월별 총 항공편수(행 개수) 계산하기
+# 1. [데이터 집계] 년도별, 월별 총 항공편수(행 개수) 계산하기
 df_graph_data <- df_final %>%
   group_by(년, 월) %>%
   summarise(총_항공편수 = n(), .groups = "drop") %>%
@@ -974,13 +974,13 @@ df_graph_data <- df_final %>%
   )
 
 
-# 3. 📈 [그래프 그리기] ggplot2 출격!
+# 3. [그래프 그리기] ggplot2
 ggplot(df_graph_data, aes(x = 월, y = 총_항공편수, fill = 년)) +
   # 막대그래프 그리되, 연도별로 나란히 서도록 position = position_dodge() 사용
   geom_col(position = position_dodge(width = 0.85), width = 0.75) +
   
   # 우리가 정한 맞춤형 색상 스케일 적용
-  scale_fill_year(blue) +  # 👈 미리 정의해둔 함수를 여기에 '쏙' 넣으면 끝! +
+  scale_fill_year(blue) +  # 미리 정의해둔 함수를 여기에 적용 +
   
   # 라벨 및 타이틀 세팅
   labs(
@@ -1049,7 +1049,7 @@ library(dplyr)
 library(stringr)
 library(ggplot2)
 
-# 1. 🕒 [시간대 변수 만들기 단계 - 0시(H 없음) 완벽 예외 처리]
+# 1. [시간대 변수 만들기 단계 - 0시(H 없음) 예외 처리]
 df_hourly <- df_final %>%
   mutate(
     시간대 = if_else(
@@ -1061,7 +1061,7 @@ df_hourly <- df_final %>%
       0L  # (0L은 R에서 정수형 0을 의미해요)
     )
   ) %>%
-  # 혹시 모를 결측치 완벽 방어
+  # 결측치 처리
   filter(!is.na(시간대)) %>%
   
   # 날짜별, 연도별, 시간대별로 실제 운항한 총 횟수를 먼저 카운트
@@ -1069,7 +1069,7 @@ df_hourly <- df_final %>%
   summarise(운항건수 = n(), .groups = "drop")
 
 
-# 2. 🧮 [평균 운항 편수 계산] (기존과 동일)
+# 2. [평균 운항 편수 계산] (기존과 동일)
 df_hourly_avg <- df_hourly %>%
   group_by(년, 시간대) %>%
   summarise(평균_운항편수 = mean(운항건수), .groups = "drop") %>%
@@ -1078,7 +1078,7 @@ df_hourly_avg <- df_hourly %>%
   )
 
 
-# 3. 📈 [선 그래프 그리기] (원하는 색상 팔레트 적용 가능)
+# 3. [선 그래프 그리기] (원하는 색상 팔레트 적용 가능)
 ggplot(df_hourly_avg, aes(x = 시간대, y = 평균_운항편수, color = 년, group = 년)) +
   geom_line(size = 1.2) +
   geom_point(size = 2) +
@@ -1116,10 +1116,10 @@ library(dplyr)
 library(stringr)
 library(ggplot2)
 
-# 1. 🕒 [시간대 변수 만들기 & 일별/시간대별 집계]
+# 1. [시간대 변수 만들기 & 일별/시간대별 집계]
 df_hourly_total <- df_final %>%
   mutate(
-    # H가 없으면 0시, 있으면 숫자만 추출 (30시 버그 완벽 방어)
+    # H가 없으면 0시, 있으면 숫자만 추출 (30시 오류 방지)
     시간대 = if_else(
       str_detect(계획시간, "H"),
       as.integer(str_extract(계획시간, "\\d+")),
@@ -1132,14 +1132,14 @@ df_hourly_total <- df_final %>%
   summarise(운항건수 = n(), .groups = "drop")
 
 
-# 2. 🧮 [6개년 통산 평균 운항 편수 계산] 
+# 2. [6개년 통산 평균 운항 편수 계산] 
 # 연도 구분 없이 모든 날짜를 통틀어 '시간대별 하루 평균' 계산
 df_hourly_total_avg <- df_hourly_total %>%
   group_by(시간대) %>%
   summarise(평균_운항편수 = mean(운항건수), .groups = "drop")
 
 
-# 3. 📈 [단일 선 그래프로 시각화]
+# 3. [단일 선 그래프로 시각화]
 ggplot(df_hourly_total_avg, aes(x = 시간대, y = 평균_운항편수)) +
   # 6개년 통산 선이므로 조금 더 두껍고 묵직하게 (size = 1.5)
   # 색상은 우리가 엄선한 깊고 세련된 딥네이비(#0D3B66) 적용!
@@ -1186,7 +1186,7 @@ df_final %>%
 library(dplyr)
 library(ggplot2)
 
-# 1. 📊 [데이터 집계] 월별 총 운항편수와 취소편수를 구해 '취소율(%)' 계산
+# 1. [데이터 집계] 월별 총 운항편수와 취소편수를 구해 '취소율(%)' 계산
 df_seasonality <- df_final %>%
   group_by(년, 월) %>%
   summarise(
@@ -1204,7 +1204,7 @@ df_seasonality <- df_final %>%
     월 = factor(paste0(월, "월"), levels = paste0(1:12, "월"))
   )
 
-# 2. 📈 [다중 선 그래프 시각화]
+# 2. [다중 선 그래프 시각화]
 ggplot(df_seasonality, aes(x = 월, y = 취소율, color = 년, group = 년)) +
   # 연도별 추세선 그리기 (서로 겹쳐서 계절성을 한눈에 비교!)
   geom_line(size = 1.2) +
@@ -1242,7 +1242,7 @@ library(ggplot2)
 library(dplyr)
 library(ggplot2)
 
-# 1. 📊 [데이터 집계] R 변수명 규칙에 맞게 숫자를 뒤로 보내서 재집계
+# 1. [데이터 집계] R 변수명 규칙에 맞게 숫자를 뒤로 보내서 재집계
 df_monthly_seasonality <- df_final %>%
   group_by(월) %>%
   summarise(
@@ -1258,7 +1258,7 @@ df_monthly_seasonality <- df_final %>%
     월 = factor(paste0(월, "월"), levels = paste0(1:12, "월"))
   )
 
-# 2. 📈 [막대그래프 시각화]
+# 2. [막대그래프 시각화]
 ggplot(df_monthly_seasonality, aes(x = 월, y = 통산_취소율)) +
   # 정갈한 굵기의 막대그래프 생성 (색상은 세련된 딥네이비)
   geom_col(width = 0.6, fill = "#0D3B66") +
@@ -1353,7 +1353,7 @@ qnstjr0 %>%
 # df.ml의 모든 컬럼별 unique 값 출력
 library(dplyr)
 
-# 💡 변수 이름에 'weather'가 포함된 컬럼만 골라서 unique 값 보기
+# 변수 이름에 'weather'가 포함된 컬럼만 골라서 unique 값 보기
 df.ml %>% 
   select(contains("eff")) %>% 
   lapply(unique)
@@ -1373,14 +1373,14 @@ plot_data <- qnstjr0 %>%
                         breaks = c(0, 10, 15, 20, 25, 30, 35, Inf), 
                         labels = c("10이하", "11-15", "16-20", "21-25", "26-30","31-35","36이상"),
                         include.lowest = TRUE)) %>%
-  # ★중요: '취소' 필터를 걸지 않고, 세 가지 상태를 모두 카운트합니다.
+  # 참고: '취소' 필터를 걸지 않고, 세 가지 상태를 모두 카운트합니다.
   count(wind_bin, 상태)
 
 # 2. 상태별 맞춤형 색상 팔레트 설정 (보내주신 4대천왕 스타일 참고)
 # 출발(Blue 계열), 지연(Orange/Yellow 계열), 취소(Pink/Red 계열)
 my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
 
-# 3. 📊 ggplot으로 막대 그래프 그리기
+# 3. ggplot으로 막대 그래프 그리기
 ggplot(plot_data, aes(x = wind_bin, y = n, fill = 상태)) +
   # position = "dodge"를 통해 1개의 x축에 3개의 막대를 나란히 배치
   geom_col(position = "fill") + #position_dodge(width = 0.75), width = 0.7
@@ -1419,7 +1419,7 @@ plot_data_risk <- df.ml %>%
 # 2. 상태별 맞춤형 색상 팔레트 설정 (출발: 초록, 지연: 노랑, 취소: 빨강)
 my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
 
-# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+# 3. ggplot으로 100% 누적 막대 그래프 그리기
 ggplot(plot_data_risk, aes(x = factor(eff_weather_risk), y = n, fill = 상태)) +
   # position = "fill"을 사용하여 모든 막대 높이를 100%로 통일
   geom_col(position = "fill", width = 0.65) +
@@ -1475,7 +1475,7 @@ plot_data_gust <- df.ml %>%
 # 2. 상태별 맞춤형 색상 팔레트 설정 (초록, 노랑, 빨강)
 my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
 
-# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+# 3. ggplot으로 100% 누적 막대 그래프 그리기
 ggplot(plot_data_gust, aes(x = gust_bin, y = n, fill = 상태)) +
   # 100% 누적 막대 그래프 설정
   geom_col(position = "fill", width = 0.65) +
@@ -1514,7 +1514,7 @@ plot_data_gust <- df.ml %>%
 # 2. 상태별 맞춤형 색상 팔레트 설정 (초록, 노랑, 빨강)
 my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
 
-# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+# 3. ggplot으로 100% 누적 막대 그래프 그리기
 ggplot(plot_data_gust, aes(x = has_gust, y = n, fill = 상태)) +
   # 100% 누적 막대 그래프 설정
   geom_col(position = "fill", width = 0.65) +
@@ -1557,7 +1557,7 @@ plot_data_gust <- df.ml %>%
 # 2. 상태별 맞춤형 색상 팔레트 설정 (초록, 노랑, 빨강)
 my_status_palette <- c("출발" = "#2ecc71", "지연" = "#f1c40f", "취소" = "#e74c3c")
 
-# 3. 📊 ggplot으로 100% 누적 막대 그래프 그리기
+# 3. ggplot으로 100% 누적 막대 그래프 그리기
 ggplot(plot_data_gust, aes(x = gust_bin, y = n, fill = 상태)) +
   # 100% 누적 막대 그래프 설정
   geom_col(position = "fill", width = 0.65) +
@@ -1602,7 +1602,7 @@ plot_visibility <- df.ml %>%
 # 2. 상태별 색상 팔레트
 my_status_palette <- c("출발" = "#B3E5FC", "지연" = "#F8BBD0", "취소" = "#CE93D8")
 
-# 3. 📊 시정 100% 누적 막대 그래프
+# 3. 시정 100% 누적 막대 그래프
 ggplot(plot_visibility, aes(x = vis_bin, y = n, fill = 상태)) +
   geom_col(position = "fill", width = 0.6) +
   scale_fill_manual(values = my_status_palette) +  
@@ -1635,7 +1635,7 @@ plot_ceiling <- df.ml %>%
                         include.lowest = TRUE)) %>%
   count(ceil_bin, 상태)
 
-# 2. 📊 운고 100% 누적 막대 그래프
+# 2. 운고 100% 누적 막대 그래프
 ggplot(plot_ceiling, aes(x = ceil_bin, y = n, fill = 상태)) +
   geom_col(position = "fill", width = 0.6) +
   scale_fill_manual(values = my_status_palette) +  
@@ -1674,10 +1674,10 @@ ggplot(plot_ceiling, aes(x = ceil_bin, y = n, fill = 상태)) +
 library(dplyr)
 library(tidyr)
 
-# 🌐 NOAA CPC 공식 ONI 데이터 URL
+# NOAA CPC 공식 ONI 데이터 URL
 enso_url <- "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
 
-# 🌟 [에러 해결 포인트] url() 함수를 감싸서 브라우저 스트리밍 방식으로 텍스트를 직접 읽어옵니다.
+# [에러 해결 포인트] url() 함수를 감싸서 브라우저 스트리밍 방식으로 텍스트를 직접 읽어옵니다.
 # read.table은 기본 내장 함수라 파일 경로 에러가 나지 않아요!
 df_enso_raw <- read.table(url(enso_url), header = TRUE, stringsAsFactors = FALSE)
 
@@ -1718,7 +1718,7 @@ library(dplyr)
 library(ggplot2)
 library(ggrepel) # 라벨이 서로 안 겹치게 예쁘게 달아주는 패키지
 
-# 1. 📊 [데이터 결합] 연도별/월별 취소율과 ENSO 데이터 매칭
+# 1. [데이터 결합] 연도별/월별 취소율과 ENSO 데이터 매칭
 # (주의: 앞서 에러를 해결한 정석 변수명 규칙을 적용했습니다)
 df_cancel_raw <- df_final %>%
   group_by(년, 월) %>%
@@ -1734,24 +1734,24 @@ df_cancel_raw <- df_final %>%
     월 = as.integer(as.character(월))
   )
 
-# 💡 위에서 만든 취소율 데이터와 인터넷에서 긁어온 df_enso 결합!
+# 위에서 만든 취소율 데이터와 인터넷에서 긁어온 df_enso 결합!
 df_correlation <- df_cancel_raw %>%
   left_join(df_enso, by = c("년", "월")) %>%
   # 결측치 방어
   filter(!is.na(편차) & !is.na(취소율))
 
 
-# 2. 🧮 [상관계수 계산] 수학적으로 얼마나 친한지 점수 내기 (-1부터 1까지 나와요)
+# 2. [상관계수 계산] 수학적으로 얼마나 친한지 점수 내기 (-1부터 1까지 나와요)
 cor_value <- cor(df_correlation$편차, df_correlation$취소율, use = "complete.obs")
 print(paste("엘니뇨 지수와 취소율의 상관계수:", round(cor_value, 4)))
 
 
-# 3. 📈 [산점도 + 회귀선 시각화] ggplot2 출격!
+# 3. [산점도 + 회귀선 시각화] ggplot2
 ggplot(df_correlation, aes(x = 편차, y = 취소율)) +
   # 엘니뇨/라니냐/평상시 상태에 따라 점 색상을 다르게 치장!
   geom_point(aes(color = ENSO_상태), size = 4, alpha = 0.8) +
   
-  # 🌟 상관관계 경향성을 보여주는 마법의 화학 공식 '회귀선(추세선)' 그리기
+  # 상관관계 경향성을 보여주는 마법의 화학 공식 '회귀선(추세선)' 그리기
   geom_smooth(method = "lm", color = "darkgrey", linetype = "dashed", se = FALSE) +
   
   # 유독 취소율이 높았던 특이점 점들에 "몇 년 몇 월"인지 예쁘게 이름표 달아주기
@@ -2090,7 +2090,7 @@ library(stringr)
 library(lubridate)
 
 # ==============================================================================
-# 1. ✈️ 항공 데이터 가공 (기존 코드와 완벽 분리)
+# 1. 항공 데이터 가공 (기존 코드와 완벽 분리)
 # ==============================================================================
 # final_processed(앞서 실제_리드타임의 정수부를 뗀 데이터)를 기반으로 새 변수를 만듭니다.
 final_ready <- final_processed %>%
@@ -2104,7 +2104,7 @@ final_ready <- final_processed %>%
     # B. 분리된 년, 월, 일, 시간을 합쳐 새 기준시 생성
     새_계획일시 = ymd_hms(paste0(년, "-", 월, "-", 일, " ", time_clean), tz = "Asia/Seoul"),
     
-    # C. 🌟 [정시화 매칭 키] 예전 아이디어를 차용하여 정각 시간 컬럼 생성
+    # C. [정시화 매칭 키] 예전 아이디어를 차용하여 정각 시간 컬럼 생성
     match_hour = floor_date(새_계획일시, "hour")
   ) %>%
   # 기상 예보 데이터가 존재하는 2021년 7월 1일 이후 데이터만 필터링
@@ -2113,7 +2113,7 @@ final_ready <- final_processed %>%
 
 
 # ==============================================================================
-# 2. 🌧️ 기상 예보 데이터 가공
+# 2. 기상 예보 데이터 가공
 # ==============================================================================
 # 앞서 6시간 누적 강수량(6h_rainfall)을 구해둔 rain_processed 데이터를 사용합니다.
 new_rain_clean <- rain_processed %>%
@@ -2124,7 +2124,7 @@ new_rain_clean <- rain_processed %>%
 
 
 # ==============================================================================
-# 3. 🤝 두 데이터 left_join 및 최신 예보 slice (최종 결과물 변수명 변경)
+# 3. 두 데이터 left_join 및 최신 예보 slice (최종 결과물 변수명 변경)
 # ==============================================================================
 # 예전 마스터 코드의 핵심 흐름을 따르되, 완전히 새로운 결과물 변수명으로 저장합니다.
 df_ml_final_rain <- final_ready %>%
@@ -2148,7 +2148,7 @@ df_ml_final_rain <- final_ready %>%
 
 df_ml_final_rain$`6h_rainfall` 
 # ==============================================================================
-# 4. 📊 검증 및 확인
+# 4. 검증 및 확인
 # ==============================================================================
 print(paste("새로운 머신러닝 데이터셋 행 개수:", nrow(df_ml_final_rain)))
 head(df_ml_final_rain)

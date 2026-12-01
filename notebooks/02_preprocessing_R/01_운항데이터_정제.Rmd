@@ -70,7 +70,7 @@ library(stringr)
 
 airport <- airport %>%
   mutate(
-    # 1. 🔍 각 시간 컬럼에서 콜론(:)을 제거한 임시 변수 생성 (NA는 알아서 NA로 처리됨)
+    # 1. 각 시간 컬럼에서 콜론(:)을 제거한 임시 변수 생성 (NA는 알아서 NA로 처리됨)
     clean_계획 = str_remove(계획시간, ":"),
     clean_예상 = str_remove(예상시간, ":"),
     clean_출발 = str_remove(출발시간, ":"),
@@ -90,7 +90,7 @@ airport <- airport %>%
                     sprintf("0%s:%s", str_sub(clean_출발, 1, 1), str_sub(clean_출발, 2, 3)),
                     출발시간)
   ) %>%
-  # 🧼 정제 끝나고 임시 컬럼들만 한방에 싹 청소하기
+  # 정제 끝나고 임시 컬럼들만 삭제
   select(-starts_with("clean_"))
 ```
 
@@ -107,7 +107,7 @@ airport0 <- airport %>%
     월 = month(날짜),
     일 = day(날짜),
     
-    # 2. ★[중요] 아직 문자열 상태인 기존 '계획시간', '출발시간'을 가지고 일시를 먼저 만듭니다.
+    # 2. [중요] 아직 문자열 상태인 기존 '계획시간', '출발시간'을 가지고 일시를 먼저 만듭니다.
     계획일시 = ymd_hm(paste(일자, 계획시간)),
     출발일시 = ymd_hm(paste(일자, 출발시간)), 
     
@@ -161,7 +161,7 @@ airport0$항공사 <- ifelse(airport0$편명 %in% "4V", "플라이강원",airpor
 airport <- airport %>% 
   # 임시로 날짜와 시간을 합쳐서 '계획일시'를 계산해 봅니다.
   mutate(temp_datetime = ymd_hm(paste(일자, 계획시간))) %>% 
-  # 🌟 핵심: 오타 때문에 변환에 실패한 NA 데이터(!is.na)를 과감히 삭제!
+  # 핵심: 오타 때문에 변환에 실패한 NA 데이터(!is.na)를 삭제
   filter(!is.na(temp_datetime)) %>% 
   # 임시로 쓴 컬럼은 삭제
   select(-temp_datetime)
@@ -212,10 +212,10 @@ airport.temp <- airport0 %>%
   filter(상태 == "지연" | 상태 == "출발") %>%
   mutate(지연시간_분 = ifelse(지연시간_분 <= -1000, 지연시간_분 + 1440, 지연시간_분))
 
-# 💡 2. 원하는 커스텀 색상 매핑 정의 (진한 노란색으로 darkgoldenrod1 추천!)
+# 2. 원하는 커스텀 색상 매핑 정의 (진한 노란색으로 darkgoldenrod1 추천!)
 my_custom_colors <- c("출발" = "darkgreen", "지연" = "darkgoldenrod1")
 
-# 3. 📊 ggplot 그리기
+# 3. ggplot 그리기
 ggplot(airport.temp, aes(x = 상태, y = 지연시간_분, fill = 상태)) +
   
   # 수염(에러바) 끝에 가로선 추가 (테두리와 톤을 맞춰 grey30으로 설정)
@@ -227,7 +227,7 @@ ggplot(airport.temp, aes(x = 상태, y = 지연시간_분, fill = 상태)) +
   # 그 위에 박스플롯 얹기 (뒤의 점들이 비치지 않게 alpha = 0.9 설정)
   geom_boxplot(alpha = 0.9, outlier.shape = NA, width = 0.5, color = "grey30") + 
   
-  # 💡 4. [핵심] 박스 내부(fill)와 배경 점(color)에 맞춤 색상 강제 적용
+  # 4. [핵심] 박스 내부(fill)와 배경 점(color)에 맞춤 색상 강제 적용
   scale_fill_manual(values = my_custom_colors) +
   scale_color_manual(values = my_custom_colors) +
   
@@ -562,7 +562,7 @@ delayland %>%
   ggplot(aes(x = fct_infreq(지연원인))) + 
   geom_bar(fill = "darkgreen") + # 예쁜 파란색 계열로 변경
   
-  # 🌟 핵심 1: 그래프를 가로로 눕혀서 긴 글자가 잘 보이게 만듦
+  # 핵심 1: 그래프를 가로로 눕혀서 긴 글자가 잘 보이게 만듦
   coord_flip() + 
   
   labs(
@@ -573,7 +573,7 @@ delayland %>%
   theme_minimal() +
   theme(
     text = element_text(family = "NanumGothic"), # Mac 사용자는 "AppleGothic"
-    # 🌟 핵심 2: 눕혔을 때의 y축(원래 x축이었던 곳) 글씨를 깔끔하게 정렬
+    # 핵심 2: 눕혔을 때의 y축(원래 x축이었던 곳) 글씨를 깔끔하게 정렬
     axis.text.y = element_text(size = 10, hjust = 1) 
   )
 
@@ -702,7 +702,7 @@ ggplot(plot_data,
            y = 월별_총취소건수,
            fill = is_max)) +
 
-  # 👇 여기만 바뀜!
+  # 여기만 바뀜!
   geom_chicklet(
     width = 0.7,
     radius = grid::unit(6, "pt"),  # 둥근 정도
@@ -757,7 +757,7 @@ library(scales)
 
 # 1. 연도별, 월별 '순수 월간 총 취소 건수' 계산
 plot_cancel_monthly <- cancel.d %>%
-  # 🌟 핵심: 연도와 월을 기준으로 그룹을 묶어줍니다.
+  # 핵심: 연도와 월을 기준으로 그룹을 묶어줍니다.
   group_by(연, 월) %>% 
   # 각 월에 해당하는 일별 취소 건수(n)를 다 더해줍니다 (그 월만의 총합 누적!)
   summarise(월별_총취소건수 = sum(n, na.rm = TRUE)) %>% 
@@ -776,7 +776,7 @@ ggplot(plot_cancel_monthly, aes(x = 월_fact, y = 월별_총취소건수, fill =
                 radius = grid::unit(1.5, "mm"), 
                 width = 0.7) +
   
-  # 🎨 그린(Green) 톤온톤 배색
+  # 그린(Green) 톤온톤 배색
   scale_fill_manual(values = c("2023" = "#A2D149",   # 연한 연두
                                "2024" = "#4CAF50",   # 중간 초록
                                "2025" = "#004D40"),  # 딥 그린
@@ -809,7 +809,7 @@ library(scales)
 plot_cancel <- cancel.d %>%
   # 월 순서대로 누적하기 위해 연도와 월 순으로 정렬
   arrange(연, 월) %>% 
-  # 🌟 핵심: 연도별로 그룹을 묶어서 해당 연도 안에서만 누적되게 함
+  # 핵심: 연도별로 그룹을 묶어서 해당 연도 안에서만 누적되게 함
   group_by(연) %>% 
   mutate(
     누적취소건수 = cumsum(n)
@@ -824,7 +824,7 @@ plot_cancel <- cancel.d %>%
 # 2. 3개년 비교 막대그래프 그리기
 ggplot(plot_cancel, aes(x = 월_fact, y = 누적취소건수, fill = 연_fact)) +
   
-  # 🌟 position = "dodge"를 주면 막대 3개가 겹치지 않고 나란히 배치됨!
+  # position = "dodge"를 주면 막대 3개가 겹치지 않고 나란히 배치됨!
   geom_chicklet(position = position_dodge(width = 0.8), 
                 radius = grid::unit(1, "mm"), # 나란히 있을 땐 둥글기를 살짝 줄이는 게 예쁨
                 width = 0.7) +
@@ -888,10 +888,10 @@ ggplot(plot_dest, aes(x = 도착지, y = n, fill = is_max)) +
        x = "도착 공항",
        y = "운항 횟수 (건)") +
   
-  # 🌟 지수 표기를 없애고 100,000 형태로 콤마 찍기
+  # 지수 표기를 없애고 100,000 형태로 콤마 찍기
   scale_y_continuous(labels = comma) +
   
-  # 🌟 물결 표시로 축 자르기! 
+  # 물결 표시로 축 자르기! 
 #  scale_y_break(c(80000, 200000), space = 0.5) + 
   
   theme(

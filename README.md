@@ -23,7 +23,7 @@ airport_data/
 │       ├── df.ml*all(f).csv           # 이전 버전 마스터 데이터
 │       └── final*.csv                 # 강수량 예보 파생변수 실험 데이터 (2021.07~)
 ├── notebooks/
-│   ├── 01_crawling/           # Python·Selenium 기종/좌석수 크롤링, 운항 중단 확인
+│   ├── 01_crawling/           # Python·Selenium 기종/좌석수 크롤링, 운항 중단 확인 (결과는 data/raw/crawling/에 저장)
 │   ├── 02_preprocessing_R/    # R 전처리·예보 매칭·EDA
 │   │   ├── 01_운항데이터_정제.Rmd
 │   │   ├── 02_결측보정_예보매칭_강수실험.Rmd
@@ -32,7 +32,7 @@ airport_data/
 │   │   ├── 데마프로젝트2021-2025.ipynb   # 메인: 8개 모델 × 4 리드타임, threshold 최적화, 튜닝, 변수 중요도
 │   │   ├── 데마프로젝트_모델링.ipynb      # 모델별 실험 (ExtraTrees, Balanced RF, MLP 등)
 │   │   └── 04_SMOTE_변수선택.ipynb       # 계획시간 제거 + SMOTE 실험 (재작성본)
-│   └── archive/               # 이전 버전 노트북 (SHAP, 4-class 실험 포함)
+│   └── archive/               # 이전 버전 노트북 (크롤링 초기버전, 모델링 이전버전: SHAP·4-class 실험 포함)
 ├── models/                    # (.gitignore) 학습된 모델 pkl, RF는 개당 1.6~1.9GB
 ├── results/                   # 변수 중요도 csv, 그래프
 │   └── figures/eda/           # README용 EDA 그림
